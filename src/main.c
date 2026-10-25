@@ -14,7 +14,7 @@ K_MSGQ_DEFINE(q_button_data, sizeof(button_type_of_event_t), MAX_NUMBER_OF_MESSA
 int main(void)
 {
 	printk("  Embedded Platforms and Communications for IoT\n \
-              Brightness Control\n \
+              Drone Telemetry\n \
               GitHub Repo: \n \
                 https://github.com/master-iot-embedded-group-e/brightness_control\n \
               Authors:\n \
