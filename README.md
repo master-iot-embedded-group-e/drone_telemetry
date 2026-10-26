@@ -124,6 +124,18 @@ GPIO flags in the overlay:
 
 The second overlay is added with [EXTRA_DTC_OVERLAY_FILE](https://github.com/zephyrproject-rtos/zephyr/blob/v4.4.2/doc/build/dts/howtos.rst?plain=1#L220-L320), so each member only changes the build command (see [Build and flash](#build-and-flash)). The same source code drives both LEDs.
 
+### Si7021 (temperature and humidity)
+
+Adafruit Si7021 breakout, address `0x40`. Driver: [zephyr-si7021-module](https://codeberg.org/cegea/zephyr-si7021-module), pinned in `west.yml`.
+
+| Si7021 pinout | Board pinout |
+|---|---|
+| `VIN` | 3V3 |
+| `GND` | GND |
+| `SCL` | D15 (PA12) |
+| `SDA` | D14 (PA11) |
+
+
 ### Button
 
 Button B2 is integrated in the board and in the devicetree it is the `sw1` alias, configured as `GPIO_ACTIVE_LOW | GPIO_PULL_UP`, so a logical `1` means *pressed*.
