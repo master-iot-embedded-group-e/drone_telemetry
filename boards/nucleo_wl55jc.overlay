@@ -50,3 +50,10 @@
         zephyr,resolution = <12>;
     };
 };
+
+&arduino_i2c {
+        si7021@40 {
+                compatible = "adafruit,si7021";
+                reg = <0x40>;
+        };
+};

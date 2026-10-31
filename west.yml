@@ -1,0 +1,19 @@
+manifest:
+  self:
+    path: drone_telemetry
+  remotes:
+    - name: zephyrproject-rtos
+      url-base: https://github.com/zephyrproject-rtos
+    - name: cegea
+      url-base: https://codeberg.org/cegea
+  projects:
+    - name: zephyr
+      remote: zephyrproject-rtos
+      revision: v4.4.2
+      import:
+        name-allowlist: [hal_stm32, cmsis_6, cmsis, picolibc]   # only the modules this board needs
+    - name: zephyr-si7021-module
+      remote: cegea
+      revision: v0.1.0            # better a tag or commit SHA to pin it
+      path: modules/si7021
+      

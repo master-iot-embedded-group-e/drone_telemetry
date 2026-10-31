@@ -3,6 +3,7 @@
 #include "interface.h"
 #include "ldr.h"
 #include "button.h"
+#include <zephyr/drivers/sensor.h>
 
 #define STACK_SIZE 1024
 #define PRIORITY 7
@@ -17,6 +18,8 @@ void producer_thread(void *p1, void *p2, void *p3)
 {
 	ldr_t ldr;
 	uint8_t ldr_percentage;
+	static const struct device *const si7021 = DEVICE_DT_GET_ONE(adafruit_si7021);
+	struct sensor_value temp_hum;
 	int err = 0;
 
 	err = ldr_init();
@@ -31,6 +34,13 @@ void producer_thread(void *p1, void *p2, void *p3)
 	if (err < 0)
 	{
 		LOG_ERR("ERROR: could not initialize the buttons. %d", err);
+		LOG_ERR("ERROR: Producer will not start");
+		return;
+	}
+
+	if (!device_is_ready(si7021))
+	{
+		LOG_ERR("ERROR: could not initialize si7021. %d", err);
 		LOG_ERR("ERROR: Producer will not start");
 		return;
 	}
@@ -63,6 +73,17 @@ void producer_thread(void *p1, void *p2, void *p3)
 
 		// Send the LDR data to the message queue. If the queue is full, wait up to 10ms.
 		k_msgq_put(&q_ldr_data, &ldr, K_MSEC(10));
+
+		err = sensor_sample_fetch(si7021);
+		if (err < 0)
+		{
+			printk("fetch: %d\n", err);
+		}
+
+		err = sensor_channel_get(si7021, SENSOR_CHAN_AMBIENT_TEMP, &temp_hum);
+		printk("temp: %f\n", sensor_value_to_double(&temp_hum));
+		err = sensor_channel_get(si7021, SENSOR_CHAN_HUMIDITY, &temp_hum);
+		printk("hum: %f\n", sensor_value_to_double(&temp_hum));
 
 		// If the ADC is marked as disabled, stop the timer and wait here. A running
 		// timer would wake the CPU from Stop mode every period for nothing, and its

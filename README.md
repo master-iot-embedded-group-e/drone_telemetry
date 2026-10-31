@@ -30,6 +30,36 @@ Hands-on lab for Embedded Platforms and Communications for IoT.
 
 ## Build and flash
 
+### Workspace topologies
+For multimodule architecture, Zephyr allows a manifest to define the application. In this application we will use the T2 topology.
+
+For that we need to create a workspace that would contain all the dependencies and modules. In the image it is shown how the dirs get distributed.
+![alt text](docs/proj_structure.png)
+
+So the steps to build the workspace are:
+
+1. Create the workspace dir
+```bash
+mkdir drone-ws
+cd drone-ws
+```
+
+2. clone the application repo that contains the application manifest `west.yml`.
+```bash
+git clone https://github.com/master-iot-embedded-group-e/drone_telemetry
+```
+
+3. Initialize the workspace and get all the modules and dependencies.
+```bash
+west topdir # must fail at this point ("no west workspace found")
+west init -l drone_telemetry
+west topdir # should say {path-to-workspace}/drone-ws
+west update # takes a few minutes as it gets all zepyr dependencies.
+```
+
+After all that we can start working in a workspace that has all the repositories, and can even work on them.
+
+
 The board overlay `boards/nucleo_wl55jc.overlay` is applied automatically, because Zephyr loads
 `boards/<BOARD>.overlay` when it exists
 ([howtos.rst](https://github.com/zephyrproject-rtos/zephyr/blob/v4.4.2/doc/build/dts/howtos.rst?plain=1#L242)).
@@ -94,6 +124,18 @@ GPIO flags in the overlay:
 
 The second overlay is added with [EXTRA_DTC_OVERLAY_FILE](https://github.com/zephyrproject-rtos/zephyr/blob/v4.4.2/doc/build/dts/howtos.rst?plain=1#L220-L320), so each member only changes the build command (see [Build and flash](#build-and-flash)). The same source code drives both LEDs.
 
+### Si7021 (temperature and humidity)
+
+Adafruit Si7021 breakout, address `0x40`. Driver: [zephyr-si7021-module](https://codeberg.org/cegea/zephyr-si7021-module), pinned in `west.yml`.
+
+| Si7021 pinout | Board pinout |
+|---|---|
+| `VIN` | 3V3 |
+| `GND` | GND |
+| `SCL` | D15 (PA12) |
+| `SDA` | D14 (PA11) |
+
+
 ### Button
 
 Button B2 is integrated in the board and in the devicetree it is the `sw1` alias, configured as `GPIO_ACTIVE_LOW | GPIO_PULL_UP`, so a logical `1` means *pressed*.
@@ -124,6 +166,9 @@ Tested by hand on the NUCLEO-WL55JC board:
 ## References
 
 All Zephyr links point to the version this project is built with, **v4.4.2**.
+
+### Zephyr workspace topologies
+- [Zephyr topologies](https://docs.zephyrproject.org/latest/develop/west/workspaces.html#topologies-supported)
 
 ### Zephyr kernel
 - [Threads](https://github.com/zephyrproject-rtos/zephyr/blob/v4.4.2/doc/kernel/services/threads/index.rst?plain=1): `K_THREAD_DEFINE`, priorities, start delay.
