@@ -3,6 +3,7 @@
 #include "interface.h"
 #include "control.h"
 #include "rgb.h"
+#include "button.h"
 
 LOG_MODULE_REGISTER(control, LOG_LEVEL_INF);
 
@@ -10,11 +11,12 @@ K_EVENT_DEFINE(e_enable_devices);
 
 typedef enum
 {
-	BLUE,
+	TEST,
 	NORMAL,
-	OFF
+	SIMU,
+	ADVANCED
 } Fsm_t;
-static const char *state_string[3] = {"BLUE", "NORMAL", "OFF"};
+static const char *state_string[4] = {"TEST", "NORMAL", "SIMU", "ADVANCED"};
 
 // Colour last written to the LED. Local to this file now that it no longer
 // travels between threads.
@@ -51,46 +53,29 @@ static void set_rgb_color(rgb_t *last_rgb, bool red, bool green, bool blue)
 	*last_rgb = rgb;
 }
 
-static void fsm(Fsm_t *state, ldr_t *ldr, rgb_t *last_rgb, button_type_of_event_t *button_event)
+static void fsm(Fsm_t *state, ldr_t *ldr, rgb_t *last_rgb)
 {
 	// State evaluation
 	Fsm_t new_state = *state;
-	switch (*button_event)
-	{
-	case BUTTON_SHORT_PRESS:
-		new_state = (*state + NORMAL) & 0x01;
-		break;
-
-	case BUTTON_LONG_PRESS:
-		new_state = OFF;
-		break;
-
-	case NO_PRESSED:
-		break;
-
-	default:
-		//*state = NORMAL;
-		LOG_ERR("FSM: Unexpected press button duration: %d", *button_event);
-		break;
-	}
+	new_state = (*state + 1) & 0x03;
 
 	// Evaluate and store new state
 	if (*state != new_state)
 	{
 		LOG_INF("fsm: %s", state_string[new_state]);
-		if (new_state == OFF)
+		if (new_state == TEST)
 		{
-			LOG_INF("System OFF");
+			LOG_INF("System TEST");
 		}
 	}
 	*state = new_state;
 
-	// Reset event driven variables for the next one
-	*button_event = NO_PRESSED;
-
 	// Evaluate outputs
 	switch ((uint8_t)*state)
 	{
+	case TEST:
+		set_rgb_color(last_rgb, false, false, true);
+		break;
 	case NORMAL:
 		k_event_post(&e_enable_devices, EV_ADC_ON);
 		if (ldr->brightness < 33)
@@ -107,13 +92,13 @@ static void fsm(Fsm_t *state, ldr_t *ldr, rgb_t *last_rgb, button_type_of_event_
 		}
 		break;
 
-	case BLUE:
-		set_rgb_color(last_rgb, false, false, true);
+	case SIMU:
+		set_rgb_color(last_rgb, true, true, true);
 		k_event_clear(&e_enable_devices, EV_ADC_ON);
 		break;
 
-	case OFF:
-		set_rgb_color(last_rgb, false, false, false);
+	case ADVANCED:
+		set_rgb_color(last_rgb, false, true, true);
 		k_event_clear(&e_enable_devices, EV_ADC_ON);
 		break;
 
@@ -128,27 +113,28 @@ int control_run(void)
 	ldr_t ldr_data = {
 		.brightness = 0,
 	};
-	Fsm_t fsm_state = NORMAL;
+	Fsm_t fsm_state = TEST;
 	// The LEDs are configured GPIO_OUTPUT_INACTIVE, so they start off.
 	rgb_t last_rgb = {0};
-	button_type_of_event_t button_event = NO_PRESSED;
+	int err_button = button_init();
+	if (err_button < 0)
+	{
+		LOG_ERR("could not initialize the button: %d", err_button);
+		return err_button;
+	}
 
 	// Create poll structures
-	struct k_poll_event events[2] = {
-		K_POLL_EVENT_INITIALIZER(
-			K_POLL_TYPE_MSGQ_DATA_AVAILABLE,
-			K_POLL_MODE_NOTIFY_ONLY,
-			&q_button_data),
+	struct k_poll_event events[1] = {
 		K_POLL_EVENT_INITIALIZER(
 			K_POLL_TYPE_MSGQ_DATA_AVAILABLE,
 			K_POLL_MODE_NOTIFY_ONLY,
 			&q_ldr_data)};
 
-	int err = rgb_init();
-	if (err < 0)
+	int err_rgb = rgb_init();
+	if (err_rgb < 0)
 	{
-		LOG_ERR("could not initialize the RGB LED: %d", err);
-		return err;
+		LOG_ERR("could not initialize the RGB LED: %d", err_rgb);
+		return err_rgb;
 	}
 
 	// Enable at init the ADC measurements.
@@ -158,57 +144,32 @@ int control_run(void)
 	if (k_msgq_get(&q_ldr_data, &ldr_data, K_FOREVER) == 0)
 	{
 		// Zephyr API requests to reset the event state after attending it.
-		events[1].state = K_POLL_STATE_NOT_READY;
+		events[0].state = K_POLL_STATE_NOT_READY;
 	}
 
 	LOG_INF("control init");
 	LOG_INF("fsm: %s", state_string[fsm_state]);
 	// This first call has ldr data so the LED turns on without additional 2 sec wait
-	fsm(&fsm_state, &ldr_data, &last_rgb, &button_event);
+	fsm(&fsm_state, &ldr_data, &last_rgb);
 
 	while (1)
 	{
-
 		// This is where the thread actually stops until new events
-		if (k_poll(events, ARRAY_SIZE(events), K_FOREVER) != 0)
+		int err_button_event = button_wait(K_FOREVER);
+		if (err_button_event < 0)
 		{
-			continue;
+			LOG_ERR("error waiting for button event: %d", err_button_event);
+			return err_button_event;
 		}
-
-		// Zephyr API doc/kernel/services/polling.rst
+		fsm(&fsm_state, &ldr_data, &last_rgb);
 		if (events[0].state == K_POLL_STATE_MSGQ_DATA_AVAILABLE)
 		{
-			// We need a loop in case there are several events in he queue
-			while (k_msgq_get(&q_button_data, &button_event, K_NO_WAIT) == 0)
-			{
-				switch (button_event)
-				{
-				case BUTTON_SHORT_PRESS:
-					LOG_INF("short press");
-					break;
-				case BUTTON_LONG_PRESS:
-					LOG_INF("long press");
-					break;
-				case NO_PRESSED:
-					break;
-				default:
-					LOG_WRN("unexpected button event type: %d", button_event);
-					break;
-				}
-				fsm(&fsm_state, &ldr_data, &last_rgb, &button_event);
-				// Zephyr API requests to reset the event state after attending it.
-				// doc/kernel/services/polling.rst
-				events[0].state = K_POLL_STATE_NOT_READY;
-			}
-		}
-		else if (events[1].state == K_POLL_STATE_MSGQ_DATA_AVAILABLE)
-		{
-			// Queued lectures would be read in the next lopp as k_poll would return another one.
+			// Queued lectures would be read in the next loop as k_poll would return another one.
 			if (k_msgq_get(&q_ldr_data, &ldr_data, K_NO_WAIT) == 0)
 			{
-				fsm(&fsm_state, &ldr_data, &last_rgb, &button_event);
+				fsm(&fsm_state, &ldr_data, &last_rgb);
 				// Zephyr API requests to reset the event state after attending it.
-				events[1].state = K_POLL_STATE_NOT_READY;
+				events[0].state = K_POLL_STATE_NOT_READY;
 			}
 		}
 	}
