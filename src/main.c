@@ -9,7 +9,6 @@ LOG_MODULE_REGISTER(main, LOG_LEVEL_INF);
 
 // Instantiating message queues for LDR and Button data
 K_MSGQ_DEFINE(q_ldr_data, sizeof(ldr_t), MAX_NUMBER_OF_MESSAGES, 1);
-K_MSGQ_DEFINE(q_button_data, sizeof(button_type_of_event_t), MAX_NUMBER_OF_MESSAGES, 1);
 
 int main(void)
 {
