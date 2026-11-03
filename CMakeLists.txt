@@ -10,6 +10,7 @@ target_sources(app PRIVATE
     src/control.c
     src/sensors.c
     src/ldr.c
+    src/gps.c
     src/gpio.c
     src/rgb.c
     src/button.c

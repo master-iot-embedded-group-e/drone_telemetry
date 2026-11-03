@@ -6,6 +6,8 @@ manifest:
       url-base: https://github.com/zephyrproject-rtos
     - name: cegea
       url-base: https://codeberg.org/cegea
+    - name: Omarpparada
+      url-base: https://github.com/Omarpparada
   projects:
     - name: zephyr
       remote: zephyrproject-rtos
@@ -16,4 +18,7 @@ manifest:
       remote: cegea
       revision: v0.1.0            # better a tag or commit SHA to pin it
       path: modules/si7021
-      
+    - name: zephyr-pa6h-gps-module
+      remote: Omarpparada
+      revision: v0.2.0
+      path: modules/pa6h-gps
