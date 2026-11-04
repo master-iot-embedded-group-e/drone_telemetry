@@ -20,5 +20,5 @@ manifest:
       path: modules/si7021
     - name: zephyr-pa6h-gps-module
       remote: Omarpparada
-      revision: v0.2.0
+      revision: v0.3.0
       path: modules/pa6h-gps

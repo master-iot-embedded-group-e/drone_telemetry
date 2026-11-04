@@ -1,6 +1,5 @@
 #include <zephyr/kernel.h>
 #include <zephyr/logging/log.h>
-#include <zephyr/drivers/gpio.h>
 #include <zephyr/sys/printk.h>
 #include "interface.h"
 #include "control.h"
@@ -10,7 +9,7 @@ LOG_MODULE_REGISTER(main, LOG_LEVEL_INF);
 
 // Instantiating message queues for LDR and GPS data
 K_MSGQ_DEFINE(q_ldr_data, sizeof(ldr_t), MAX_NUMBER_OF_MESSAGES, 1);
-K_MSGQ_DEFINE(q_gps_data, sizeof(struct pa6h_nmea_sentence), MAX_NUMBER_OF_MESSAGES, 1);
+K_MSGQ_DEFINE(q_gps_data, sizeof(pa6h_nmea_sentence), MAX_NUMBER_OF_MESSAGES, 1);
 
 int main(void)
 {

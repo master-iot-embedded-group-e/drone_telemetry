@@ -52,20 +52,20 @@
 };
 
 &arduino_i2c {
-        si7021@40 {
-                compatible = "adafruit,si7021";
-                reg = <0x40>;
-        };
+    si7021@40 {
+        compatible = "adafruit,si7021";
+        reg = <0x40>;
+    };
 };
 
 &usart1 {
 	pinctrl-0 = <&usart1_tx_pb6 &usart1_rx_pb7>;
 	pinctrl-names = "default";
+    current-speed = <9600>;
 	status = "okay";
 
 	pa6h: pa6h {
 		compatible = "adafruit,pa6h";
-		current-speed = <9600>;
 		status = "okay";
 	};
 };
