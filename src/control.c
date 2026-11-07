@@ -1,9 +1,9 @@
 #include <zephyr/kernel.h>
 #include <zephyr/logging/log.h>
-#include "interface.h"
-#include "control.h"
-#include "rgb.h"
-#include "button.h"
+#include "../../include/interface.h"
+#include "../../include/control.h"
+#include "../../include/rgb.h"
+#include "../../include/button.h"
 
 LOG_MODULE_REGISTER(control, LOG_LEVEL_INF);
 
@@ -11,10 +11,10 @@ K_EVENT_DEFINE(e_enable_devices);
 
 typedef enum
 {
-	TEST,
-	NORMAL,
-	SIMU,
-	ADVANCED
+	TEST = 1U,
+	NORMAL = 2U,
+	SIMU = 4U,
+	//ADVANCED = 8U // Disabled for now
 } Fsm_t;
 static const char *state_string[4] = {"TEST", "NORMAL", "SIMU", "ADVANCED"};
 
@@ -97,10 +97,6 @@ static void fsm(Fsm_t *state, ldr_t *ldr, rgb_t *last_rgb)
 		k_event_clear(&e_enable_devices, EV_ADC_ON);
 		break;
 
-	case ADVANCED:
-		set_rgb_color(last_rgb, false, true, true);
-		k_event_clear(&e_enable_devices, EV_ADC_ON);
-		break;
 
 	default:
 		LOG_WRN("Unexpected state: %d", (uint8_t)*state);
