@@ -1,0 +1,66 @@
+# CI: runs the ztest suites on native_sim and builds the firmware for the
+# NUCLEO-WL55JC on every push to main/develop and on every pull request.
+# Based on .github/workflows/build.yml from zephyrproject-rtos/example-application
+# (the same layout as zephyr-si7021-module), reduced to Ubuntu.
+name: Build and test
+
+# push only on the long-lived branches: other branches are covered by their
+# PR, so a push to a branch with an open PR does not run the workflow twice
+# (the repo is private and Actions minutes count). Docs-only changes are skipped.
+on:
+  push:
+    branches: [main, develop]
+    paths-ignore:
+      - '**.md'
+  pull_request:
+    paths-ignore:
+      - '**.md'
+  workflow_dispatch:
+
+# A new push to the same branch/PR cancels the run it makes obsolete.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+# The job only needs to read the repo.
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      # Clones this repo into drone_telemetry/, the folder west.yml declares as
+      # `self: path:`; the folder above it becomes the west workspace topdir.
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: drone_telemetry
+          persist-credentials: false
+
+      # Installs the same Python that nix/shell.nix pins locally (3.12).
+      - name: Set up Python
+        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: 3.12
+
+      # Runs west init -l + west update from west.yml (Zephyr v4.4.2, hal_stm32,
+      # si7021, pa6h-gps), installs Zephyr's Python packages and the SDK with
+      # the Cortex-M toolchain, which only the firmware step uses.
+      - name: Setup Zephyr project
+        uses: zephyrproject-rtos/action-zephyr-setup@be8136a8bba01580485d98b7ad2d32477c36a49a # v1.0.15
+        with:
+          app-path: drone_telemetry
+          toolchains: arm-zephyr-eabi
+
+      # Builds and runs every suite under tests/ on the integration_platforms
+      # of its testcase.yaml (native_sim/native/64, with the runner's gcc).
+      - name: Run ztest suites
+        working-directory: drone_telemetry
+        run: west twister -T tests --integration -v --inline-logs
+
+      # Builds the board firmware, so a PR that breaks the real build fails
+      # even when the tests pass.
+      - name: Build firmware
+        working-directory: drone_telemetry
+        run: west build -b nucleo_wl55jc -d build/firmware .
