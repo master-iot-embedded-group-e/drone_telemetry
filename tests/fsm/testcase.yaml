@@ -1,5 +1,5 @@
 tests:
-  drone_telemetry.smoke:
+  drone_telemetry.fsm:
     platform_allow:
       - native_sim/native/64
     integration_platforms:
