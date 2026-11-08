@@ -7,15 +7,19 @@ project(drone_telemetry)
 
 zephyr_include_directories(${CMAKE_CURRENT_LIST_DIR}/include)
 
+# Sources listed one by one, not globbed: CMake advises against GLOB for
+# source files (a new file is not noticed without re-running CMake), and a
+# stray .c in src/ would end up in the firmware unannounced.
+# https://cmake.org/cmake/help/latest/command/file.html#glob-recurse (Note)
 target_sources(app PRIVATE
     src/main.c
-    src/control/control.c
+    src/control.c
     src/sensors/sensors.c
-    src/sensors/ldr/ldr.c
-    src/sensors/gps/gps.c
+    src/sensors/ldr.c
+    src/sensors/gps.c
     src/io/gpio.c
-    src/actuators/led/rgb.c
-    src/actuators/button/button.c
+    src/actuators/rgb.c
+    src/actuators/button.c
 )
 
 target_include_directories(app PRIVATE)

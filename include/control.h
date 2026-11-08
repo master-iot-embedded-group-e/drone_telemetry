@@ -1,10 +1,26 @@
 #ifndef CONTROL_H
 #define CONTROL_H
 
-/*
- * Runs the control FSM in the calling thread (main). It never returns unless
- * initialization fails, in which case it returns the negative error code.
- */
-int control_run(void);
+#include <stdbool.h>
+#include "interface.h"
+
+typedef enum
+{
+	TEST = 1U,
+	NORMAL = 2U,
+	SIMU = 4U,
+	//ADVANCED = 8U // Disabled for now
+} Fsm_t;
+
+typedef struct
+{
+	bool blue;
+	bool red;
+	bool green;
+} rgb_t;
+
+extern const char *state_string[4];
+
+void fsm(Fsm_t *state, ldr_t *ldr, rgb_t *last_rgb);
 
 #endif /* CONTROL_H */
