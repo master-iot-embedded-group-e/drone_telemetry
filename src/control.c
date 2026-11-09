@@ -43,7 +43,7 @@ void fsm(Fsm_t *state, ldr_t *ldr, rgb_t *last_rgb, uint32_t button_event)
 	Fsm_t new_state = *state;
 	if (button_event == EV_BUTTON) {
 		new_state = (*state + 1) & 0x03;
-		if (new_state == 0) new_state = TEST;
+		if (new_state == 0) new_state = FSM_INITIAL_STATE;
 	}
 
 	// Evaluate and store new state

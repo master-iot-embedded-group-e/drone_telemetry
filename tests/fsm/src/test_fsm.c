@@ -80,21 +80,12 @@ ZTEST_F(fsm, test_init)
 {
     for (int i= 0; i<10 ; i++) {
         fsm(&fixture->fsm_state, &fixture->ldr_data, &fixture->rgb, 0);
+        zassert_equal(TEST, FSM_INITIAL_STATE, "initial state is wrong");
         zassert_equal(TEST, fixture->fsm_state, "initial state is wrong");
         zassert_equal(false, fixture->rgb.red, "initial state is wrong for red led");
         zassert_equal(false, fixture->rgb.green, "initial state is wrong for green led");
         zassert_equal(true, fixture->rgb.blue, "initial state is wrong for blue led");
     }
-}
-
-// Circular mode changes from button
-ZTEST_F(fsm, test_circular_mode)
-{
-    for (int i= 0; i<10 ; i++) {
-        fsm(&fixture->fsm_state, &fixture->ldr_data, &fixture->rgb, 0);
-        zassert_equal(TEST, fixture->fsm_state, "initial state is wrong");
-    }
-
 }
 
 ZTEST_F(fsm, test_test_to_normal)
@@ -116,5 +107,22 @@ ZTEST_F(fsm, test_simu_to_test)
     fixture->fsm_state = SIMU;
     press_b1(fixture);
     zassert_equal(TEST, fixture->fsm_state, "should have gone to TEST state from SIMU. %d -> %d",SIMU, fixture->fsm_state);
+}
+
+// Circular mode changes from button
+ZTEST_F(fsm, test_circular_mode)
+{
+    const Fsm_t modes[] = {TEST, NORMAL, SIMU};
+    const size_t cycles = 3;
+
+    zassert_equal(TEST, fixture->fsm_state, "must start in TEST, got %d", fixture->fsm_state);
+
+    for (size_t press = 1; press <= cycles * ARRAY_SIZE(modes); press++) {
+        Fsm_t expected = modes[press % ARRAY_SIZE(modes)];
+
+        press_b1(fixture);
+        zassert_equal(expected, fixture->fsm_state,
+                      "press %zu: expected %d, got %d", press, expected, fixture->fsm_state);
+    }
 }
 
