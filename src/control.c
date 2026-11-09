@@ -37,11 +37,14 @@ static void set_rgb_color(rgb_t *last_rgb, bool red, bool green, bool blue)
 	*last_rgb = rgb;
 }
 
-void fsm(Fsm_t *state, ldr_t *ldr, rgb_t *last_rgb)
+void fsm(Fsm_t *state, ldr_t *ldr, rgb_t *last_rgb, uint32_t button_event)
 {
 	// State evaluation
 	Fsm_t new_state = *state;
-	new_state = (*state + 1) & 0x03;
+	if (button_event == EV_BUTTON) {
+		new_state = (*state + 1) & 0x03;
+		if (new_state == 0) new_state = TEST;
+	}
 
 	// Evaluate and store new state
 	if (*state != new_state)

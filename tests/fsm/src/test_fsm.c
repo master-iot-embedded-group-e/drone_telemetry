@@ -18,6 +18,22 @@ struct fsm_fixture {
 	rgb_t rgb;
 };
 
+typedef enum {
+    FSM_EV_BUTTON = 1,
+    FSM_EV_LDR = 2
+} FSM_event_t;
+
+static void press_b1(struct fsm_fixture *fixture)
+{
+    fsm(&fixture->fsm_state, &fixture->ldr_data, &fixture->rgb, FSM_EV_BUTTON);
+}
+
+//static void new_ldr_sample(struct fsm_fixture *fixture, uint16_t brightness)
+//{
+//        fixture->ldr_data.brightness = brightness;
+//        fsm(&fixture->fsm_state, &fixture->ldr_data, &fixture->rgb, FSM_EV_LDR);
+//}
+
 static void *fsm_setup(void)
 {
     static struct fsm_fixture fixture;
@@ -34,9 +50,10 @@ static void fsm_before(void *f)
     FFF_RESET_HISTORY();
     k_event_clear(&e_enable_devices, EV_ADC_ON);
 
-    fixture->fsm_state = 0;
+    fixture->fsm_state = FSM_INITIAL_STATE;
     fixture->rgb = (rgb_t){0};
     fixture->ldr_data.brightness = 0;
+
 }
 
 static void fsm_after(void *f)
@@ -58,12 +75,46 @@ ZTEST_SUITE(
     fsm_teardown
 );
 
+// The system starts in test mode
 ZTEST_F(fsm, test_init)
 {
-    fsm(&fixture->fsm_state, &fixture->ldr_data, &fixture->rgb);
-    zassert_equal(TEST, fixture->fsm_state, "initial state is wrong");
-    zassert_equal(false, fixture->rgb.red, "initial state is wrong for red led");
-    zassert_equal(false, fixture->rgb.green, "initial state is wrong for green led");
-    zassert_equal(false, fixture->rgb.blue, "initial state is wrong for blue led");
+    for (int i= 0; i<10 ; i++) {
+        fsm(&fixture->fsm_state, &fixture->ldr_data, &fixture->rgb, 0);
+        zassert_equal(TEST, fixture->fsm_state, "initial state is wrong");
+        zassert_equal(false, fixture->rgb.red, "initial state is wrong for red led");
+        zassert_equal(false, fixture->rgb.green, "initial state is wrong for green led");
+        zassert_equal(true, fixture->rgb.blue, "initial state is wrong for blue led");
+    }
+}
+
+// Circular mode changes from button
+ZTEST_F(fsm, test_circular_mode)
+{
+    for (int i= 0; i<10 ; i++) {
+        fsm(&fixture->fsm_state, &fixture->ldr_data, &fixture->rgb, 0);
+        zassert_equal(TEST, fixture->fsm_state, "initial state is wrong");
+    }
 
 }
+
+ZTEST_F(fsm, test_test_to_normal)
+{
+    fixture->fsm_state = TEST;
+    press_b1(fixture);
+    zassert_equal(NORMAL, fixture->fsm_state, "should have gone to NORMAL state from TEST. %d -> %d",TEST, fixture->fsm_state);
+}
+
+ZTEST_F(fsm, test_normal_to_simu)
+{
+    fixture->fsm_state = NORMAL;
+    press_b1(fixture);
+    zassert_equal(SIMU, fixture->fsm_state, "should have gone to SIMU state from NORMAL. %d -> %d", NORMAL, fixture->fsm_state);
+}
+
+ZTEST_F(fsm, test_simu_to_test)
+{
+    fixture->fsm_state = SIMU;
+    press_b1(fixture);
+    zassert_equal(TEST, fixture->fsm_state, "should have gone to TEST state from SIMU. %d -> %d",SIMU, fixture->fsm_state);
+}
+

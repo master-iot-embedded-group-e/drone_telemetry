@@ -1,5 +1,6 @@
 #include "button.h"
 #include "gpio.h"
+#include "interface.h"
 #include <zephyr/logging/log.h>
 
 #define DEBOUNCE_DELAY_MS 60
@@ -10,7 +11,6 @@ static const struct gpio_dt_spec button = GPIO_DT_SPEC_GET(DT_ALIAS(sw1), gpios)
 static struct gpio_callback callback;
 static struct k_work_delayable debounce_work;
 static bool pressed;
-static K_SEM_DEFINE(button_sem, 0, K_SEM_MAX_LIMIT);
 
 static void debounce_handler(struct k_work *work)
 {
@@ -23,7 +23,7 @@ static void debounce_handler(struct k_work *work)
     }
 
     bool active = value != 0;
-    if (active && !pressed) k_sem_give(&button_sem);
+    if (active && !pressed) k_event_post(&e_inputs, EV_BUTTON);
     pressed = active;
 }
 
@@ -44,7 +44,3 @@ int button_init(void)
     return gpio_input_init(&button, &callback, button_changed);
 }
 
-int button_wait(k_timeout_t timeout)
-{
-    return k_sem_take(&button_sem, timeout);
-}

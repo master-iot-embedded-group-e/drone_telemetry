@@ -4,11 +4,13 @@
 #include <stdbool.h>
 #include "interface.h"
 
+#define FSM_INITIAL_STATE TEST
+
 typedef enum
 {
 	TEST = 1U,
 	NORMAL = 2U,
-	SIMU = 4U,
+	SIMU = 3U,
 	//ADVANCED = 8U // Disabled for now
 } Fsm_t;
 
@@ -21,6 +23,6 @@ typedef struct
 
 extern const char *state_string[4];
 
-void fsm(Fsm_t *state, ldr_t *ldr, rgb_t *last_rgb);
+void fsm(Fsm_t *state, ldr_t *ldr, rgb_t *last_rgb, uint32_t button_event);
 
 #endif /* CONTROL_H */

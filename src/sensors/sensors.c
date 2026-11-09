@@ -73,6 +73,7 @@ void producer_thread(void *p1, void *p2, void *p3)
 
 		// Send the LDR data to the message queue. If the queue is full, wait up to 10ms.
 		k_msgq_put(&q_ldr_data, &ldr, K_MSEC(10));
+		k_event_post(&e_inputs, EV_LDR);
 
 		err = sensor_sample_fetch(si7021);
 		if (err < 0)
