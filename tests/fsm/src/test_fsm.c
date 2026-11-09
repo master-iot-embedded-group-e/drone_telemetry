@@ -9,13 +9,8 @@
 // https://github.com/meekrosoft/fff
 
 DEFINE_FFF_GLOBALS;
-FAKE_VALUE_FUNC(int, rgb_set, bool, bool, bool);
+FAKE_VALUE_FUNC(int, rgb_set,  bool, bool, bool);
 
-void rgb_set(rgb_t *rgb, bool red, bool green, bool blue){
-    rgb->red = red;
-    rgb->blue = blue;
-    rgb->green = green;
-};
 
 struct fsm_fixture {
 	ldr_t ldr_data;
@@ -51,13 +46,13 @@ static void fsm_after(void *f)
 
 static void fsm_teardown(void *f)
 {
-    free(f);
+    return;
 }
 
 ZTEST_SUITE(
     fsm, 
     NULL, // predicate
-    my_suite_setup, 
+    fsm_setup, 
     fsm_before,
     fsm_after,
     fsm_teardown
@@ -65,56 +60,10 @@ ZTEST_SUITE(
 
 ZTEST_F(fsm, test_init)
 {
+    fsm(&fixture->fsm_state, &fixture->ldr_data, &fixture->rgb);
     zassert_equal(TEST, fixture->fsm_state, "initial state is wrong");
     zassert_equal(false, fixture->rgb.red, "initial state is wrong for red led");
-    zassert_equal(false, fixtufe->rgb.green, "initial state is wrong for green led");
+    zassert_equal(false, fixture->rgb.green, "initial state is wrong for green led");
     zassert_equal(false, fixture->rgb.blue, "initial state is wrong for blue led");
 
 }
-
-/*
- * zassert_* calls ztest_test_fail() at the exec moment
- * zexpect* marks the fail case but keeps going 
- * zassume_* calls ztest_skip_failed_assumption() but leaves the test
- * See the doc for more details
-*/ 
-
-ZTEST_F(fsm, test_assert)
-{
-    zassert_equal(0, fixture->size, "invalid size");
-    zassert_equal(256, fixture->max_size, "invalid size");
-}
-
-ZTEST_F(fsm, test_expectactions)
-{
-    zexpect_equal(0, fixture->size, "invalid size");
-    zexpect_equal(256, fixture->max_size, "invalid size");
-}
-
-ZTEST_F(fsm, test_assumptions)
-{
-    zassume_equal(0, fixture->size, "invalid size");
-    zassume_equal(256, fixture->max_size, "invalid size");
-}
-
-ZTEST_EXPECT_FAIL(fsm, test_assert_fail);
-ZTEST_F(fsm, test_assert_fail)
-{
-    zassert_equal(1, fixture->size, "invalid size");
-    zassert_equal(255, fixture->max_size, "invalid size");
-}
-
-ZTEST_EXPECT_FAIL(fsm, test_expectactions_fail);
-ZTEST_F(fsm, test_expectactions_fail)
-{
-    zexpect_equal(1, fixture->size, "invalid size");
-    zexpect_equal(255, fixture->max_size, "invalid size");
-}
-
-ZTEST_EXPECT_SKIP(fsm, test_assumptions_fail);
-ZTEST_F(fsm, test_assumptions_fail)
-{
-    zassume_equal(1, fixture->size, "invalid size");
-    zassume_equal(255, fixture->max_size, "invalid size");
-}
-
