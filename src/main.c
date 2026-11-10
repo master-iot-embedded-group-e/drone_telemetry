@@ -7,6 +7,7 @@
 #include "button.h"
 #include "rgb.h"
 #include "pa6h.h"
+#include "imu.h"
 
 LOG_MODULE_REGISTER(main, LOG_LEVEL_INF);
 
@@ -44,6 +45,12 @@ int main(void)
 	{
 		LOG_ERR("could not initialize the RGB LED: %d", err_rgb);
 		return err_rgb;
+	}
+
+	int err_imu = imu_init();
+	if (err_imu < 0)
+	{
+		LOG_ERR("could not initialize the IMU: %d", err_imu);
 	}
 
 	// Enable at init the ADC measurements.
