@@ -56,6 +56,11 @@
         compatible = "adafruit,si7021";
         reg = <0x40>;
     };
+
+    mpu6050@68 {
+        compatible = "mpu6050";
+        reg = <0x68>;
+    };
 };
 
 &usart1 {
