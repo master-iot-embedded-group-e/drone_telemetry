@@ -21,7 +21,7 @@ typedef struct
 	bool green;
 } rgb_t;
 
-extern const char *state_string[4];
+extern const char *state_string[5];
 
 void fsm(Fsm_t *state, ldr_t *ldr, rgb_t *last_rgb, uint32_t button_event);
 

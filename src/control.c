@@ -9,7 +9,7 @@ LOG_MODULE_REGISTER(control, LOG_LEVEL_INF);
 
 K_EVENT_DEFINE(e_enable_devices);
 
-const char *state_string[4] = {"TEST", "NORMAL", "SIMU", "ADVANCED"};
+const char *state_string[5] = {"RESERVED", "TEST", "NORMAL", "SIMU", "ADVANCED"};
 
 static bool rgb_equal(const rgb_t *a, const rgb_t *b)
 {
