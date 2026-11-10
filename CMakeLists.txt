@@ -17,6 +17,7 @@ target_sources(app PRIVATE
     src/sensors/sensors.c
     src/sensors/ldr.c
     src/sensors/gps.c
+    src/sensors/imu.c
     src/io/gpio.c
     src/actuators/rgb.c
     src/actuators/button.c
