@@ -26,6 +26,9 @@ static K_MUTEX_DEFINE(snapshot_lock);
 // No expiry function: the thread synchronizes with k_timer_status_sync().
 K_TIMER_DEFINE(imu_timer, NULL, NULL);
 
+// bias gyro values
+gyro_dps_t gyro_bias;
+
 void imu_snapshot_get(struct imu_snapshot *out)
 {
 	k_mutex_lock(&snapshot_lock, K_FOREVER);
@@ -97,7 +100,7 @@ static void get_att(att_deg_t *att, const gyro_dps_t *gyro,
         att->roll = atan2f(accel->y, accel->z) * rad2deg;
         att->pitch = atan2f(-accel->x,
                             sqrtf(accel->y * accel->y + accel->z * accel->z)) * rad2deg;
-        att->yaw += gyro->z * dt_s;
+        att->yaw += (gyro->z - gyro_bias.z) * dt_s;
 }
 #endif
 
@@ -170,11 +173,19 @@ K_THREAD_DEFINE(imu_thread_id, 1024, imu_thread, NULL, NULL, NULL, PRIORITY, 0,
 
 int imu_init(void)
 {
+	accel_ms2_t accel;
 	if (!device_is_ready(mpu6050))
 	{
 		LOG_ERR("MPU6050 not ready");
 		return -ENODEV;
 	}
+
+	int err = imu_read(&accel, &gyro_bias);
+	if (err < 0)
+	{
+		LOG_ERR("read failed: %d", err);
+	}
+
 	k_thread_start(imu_thread_id);
 	return 0;
 }
