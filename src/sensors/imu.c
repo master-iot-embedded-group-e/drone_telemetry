@@ -13,7 +13,8 @@
 #define IMU_PERIOD_MS 20 // 50 hz
 #define ATT_METHOD_GYRO 1
 #define ATT_METHOD_PROJECTION 2
-#define ATT_METHOD ATT_METHOD_PROJECTION
+#define ATT_METHOD ATT_METHOD_GYRO
+#define BIAS_SAMPLES  100               /* 100 x 20 ms = 2 s at rest */
 
 LOG_MODULE_REGISTER(imu, LOG_LEVEL_INF);
 
@@ -27,7 +28,7 @@ static K_MUTEX_DEFINE(snapshot_lock);
 K_TIMER_DEFINE(imu_timer, NULL, NULL);
 
 // bias gyro values
-gyro_dps_t gyro_bias;
+static gyro_dps_t gyro_bias;
 
 void imu_snapshot_get(struct imu_snapshot *out)
 {
@@ -62,24 +63,28 @@ static int imu_read(accel_ms2_t *accel, gyro_dps_t *gyro)
 	err = sensor_sample_fetch(mpu6050);
 	if (err == 0)
 	{
-		err = sensor_channel_get(mpu6050, SENSOR_CHAN_ACCEL_XYZ, a);
+		if (NULL != accel) err = sensor_channel_get(mpu6050, SENSOR_CHAN_ACCEL_XYZ, a);
 	}
 	if (err == 0)
 	{
-		err = sensor_channel_get(mpu6050, SENSOR_CHAN_GYRO_XYZ, g);
+		if(NULL != gyro) err = sensor_channel_get(mpu6050, SENSOR_CHAN_GYRO_XYZ, g);
 	}
 	if (err < 0)
 	{
 		return err;
 	}
+	if (NULL != accel){
+		accel->x = sensor_value_to_float(&a[0]);
+		accel->y = sensor_value_to_float(&a[1]);
+		accel->z = sensor_value_to_float(&a[2]);
 
-	accel->x = sensor_value_to_float(&a[0]);
-	accel->y = sensor_value_to_float(&a[1]);
-	accel->z = sensor_value_to_float(&a[2]);
-	// The driver gives rad/s; TEST prints deg/s, so convert once here.
-	gyro->x = sensor_value_to_float(&g[0]) * rad2deg;
-	gyro->y = sensor_value_to_float(&g[1]) * rad2deg;
-	gyro->z = sensor_value_to_float(&g[2]) * rad2deg;
+	}
+	if(NULL != gyro){
+		// The driver gives rad/s; TEST prints deg/s, so convert once here.
+		gyro->x = sensor_value_to_float(&g[0]) * rad2deg;
+		gyro->y = sensor_value_to_float(&g[1]) * rad2deg;
+		gyro->z = sensor_value_to_float(&g[2]) * rad2deg;
+	}
 	return 0;
 }
 
@@ -88,9 +93,9 @@ static void get_att(att_deg_t *att, const gyro_dps_t *gyro,
                        const accel_ms2_t *accel, float dt_s)
 {
         ARG_UNUSED(accel);
-        att->roll += gyro->x * dt_s;
-        att->pitch += gyro->y * dt_s;
-        att->yaw += gyro->z * dt_s;
+        att->roll += (gyro->x - gyro_bias.x)* dt_s;
+        att->pitch += (gyro->y - gyro_bias.y)* dt_s;
+        att->yaw += (gyro->z - gyro_bias.z)* dt_s;
 }
 #elif ATT_METHOD == ATT_METHOD_PROJECTION
 static void get_att(att_deg_t *att, const gyro_dps_t *gyro,
@@ -104,6 +109,34 @@ static void get_att(att_deg_t *att, const gyro_dps_t *gyro,
 }
 #endif
 
+static int gyro_bias_estimate(gyro_dps_t *bias)
+{
+        gyro_dps_t g;
+        gyro_dps_t sum = {0};
+        int samples = 0;
+
+        for (int i = 0; i < BIAS_SAMPLES; i++)
+        {
+                if (imu_read(NULL, &g) == 0)
+                {
+                        sum.x += g.x;
+                        sum.y += g.y;
+                        sum.z += g.z;
+                        samples++;
+                }
+                k_msleep(IMU_PERIOD_MS);
+        }
+
+        if (samples < BIAS_SAMPLES / 2)
+        {
+                return -EIO;
+        }
+        bias->x = sum.x / samples;
+        bias->y = sum.y / samples;
+        bias->z = sum.z / samples;
+        return 0;
+}
+
 static void imu_thread(void *p1, void *p2, void *p3)
 {
 	accel_ms2_t accel;
@@ -115,7 +148,11 @@ static void imu_thread(void *p1, void *p2, void *p3)
 	float delta_time_s = 0;
 	int64_t uptime_ms = 0;
 
-	LOG_INF("thread init");
+	LOG_INF("thread init, calibration running. 2 seconds steady");
+	if(gyro_bias_estimate(&gyro_bias) < 0)
+	{
+		LOG_WRN("calibration failed");
+	}
 	k_timer_start(&imu_timer, K_NO_WAIT, K_MSEC(IMU_PERIOD_MS));
 
 	while (1)
@@ -173,17 +210,10 @@ K_THREAD_DEFINE(imu_thread_id, 1024, imu_thread, NULL, NULL, NULL, PRIORITY, 0,
 
 int imu_init(void)
 {
-	accel_ms2_t accel;
 	if (!device_is_ready(mpu6050))
 	{
 		LOG_ERR("MPU6050 not ready");
 		return -ENODEV;
-	}
-
-	int err = imu_read(&accel, &gyro_bias);
-	if (err < 0)
-	{
-		LOG_ERR("read failed: %d", err);
 	}
 
 	k_thread_start(imu_thread_id);
