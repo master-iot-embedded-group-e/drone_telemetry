@@ -52,6 +52,12 @@
 };
 
 &arduino_i2c {
+    // con esta línea indicamos qué hacen los pines del i2c en sleep
+    //pinctrl-0 = <&i2c2_scl_pa12 &i2c2_sda_pa11>; esta no hace falta
+    // porque está definida en el overlay de la tarjeta
+    pinctrl-1 = <&analog_pa12 &analog_pa11>;
+    // se asocia default con pinctrl-0 y sleep con pinctrl-1
+    pinctrl-names = "default", "sleep";
     si7021@40 {
         compatible = "adafruit,si7021";
         reg = <0x40>;
