@@ -4,8 +4,16 @@
 #include <zephyr/drivers/sensor.h>
 #include "imu.h"
 
+
+/* Reference doc
+ * https://www.cl.cam.ac.uk/techreports/UCAM-CL-TR-696.pdf
+ */
+
 #define PRIORITY 5
 #define IMU_PERIOD_MS 20 // 50 hz
+#define ATT_METHOD_GYRO 1
+#define ATT_METHOD_PROJECTION 2
+#define ATT_METHOD ATT_METHOD_PROJECTION
 
 LOG_MODULE_REGISTER(imu, LOG_LEVEL_INF);
 
@@ -27,7 +35,7 @@ void imu_snapshot_get(struct imu_snapshot *out)
 
 static void imu_snapshot_set(
 	bool valid,
-	uint64_t *uptime_ms,
+	int64_t *uptime_ms,
 	accel_ms2_t *acc,
 	gyro_dps_t *gyro,
 	att_deg_t *att)
@@ -72,6 +80,27 @@ static int imu_read(accel_ms2_t *accel, gyro_dps_t *gyro)
 	return 0;
 }
 
+#if ATT_METHOD == ATT_METHOD_GYRO
+static void get_att(att_deg_t *att, const gyro_dps_t *gyro,
+                       const accel_ms2_t *accel, float dt_s)
+{
+        ARG_UNUSED(accel);
+        att->roll += gyro->x * dt_s;
+        att->pitch += gyro->y * dt_s;
+        att->yaw += gyro->z * dt_s;
+}
+#elif ATT_METHOD == ATT_METHOD_PROJECTION
+static void get_att(att_deg_t *att, const gyro_dps_t *gyro,
+                       const accel_ms2_t *accel, float dt_s)
+{
+	const float rad2deg = (180.0f / 3.14159265f);
+        att->roll = atan2f(accel->y, accel->z) * rad2deg;
+        att->pitch = atan2f(-accel->x,
+                            sqrtf(accel->y * accel->y + accel->z * accel->z)) * rad2deg;
+        att->yaw += gyro->z * dt_s;
+}
+#endif
+
 static void imu_thread(void *p1, void *p2, void *p3)
 {
 	accel_ms2_t accel;
@@ -111,6 +140,7 @@ static void imu_thread(void *p1, void *p2, void *p3)
 		if (have_prev)
 		{
 			delta_time_s = (float)(now_ticks - prev_ticks) / CONFIG_SYS_CLOCK_TICKS_PER_SEC;
+			get_att(&att, &gyro, &accel, delta_time_s);
 
 		}
 		prev_ticks = now_ticks;
