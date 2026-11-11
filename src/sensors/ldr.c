@@ -2,6 +2,7 @@
 // de este fichero coinciden con las declaraciones públicas.
 #include "ldr.h"
 #include "gpio.h"
+#include "interface.h"
 
 #include <stdint.h>
 #include <zephyr/kernel.h>
@@ -20,7 +21,7 @@
  */
 #define LDR_ALWAYS_ON 0
 
-LOG_MODULE_REGISTER(ldr, LOG_LEVEL_INF);
+LOG_MODULE_REGISTER(ldr, SENSORS_LOG_LEVEL);
 
 // Shared with readers only through imu_snapshot_get().
 static struct ldr_snapshot snapshot;
@@ -190,7 +191,7 @@ int ldr_read(void)
         &percentage,
         &brightness);
 
-    LOG_INF("brightness %d", brightness);
+    LOG_DBG("brightness %d", brightness);
 
     return 0;
 }

@@ -8,7 +8,7 @@
 #define PRIORITY 7
 #define LDR_PERIOD_MS 2000
 
-LOG_MODULE_REGISTER(gps, LOG_LEVEL_INF);
+LOG_MODULE_REGISTER(gps, SENSORS_LOG_LEVEL);
 
 int gps_thread(void)
 {
@@ -30,7 +30,7 @@ int gps_thread(void)
 		int err = pa6h_read_sentence(gps, &sentence, K_MSEC(1000));
 
 		if (err == 0) {
-			LOG_INF("%s", sentence);
+			LOG_DBG("%s", sentence);
 		} else if (err != -EAGAIN) {
 			LOG_ERR("Could not read NMEA sentence: %d", err);
 		}

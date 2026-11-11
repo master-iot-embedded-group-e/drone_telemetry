@@ -1,4 +1,5 @@
 #include "temp_hum.h"
+#include "interface.h"
 #include "zephyr/logging/log_core.h"
 
 #include <zephyr/kernel.h>
@@ -6,7 +7,7 @@
 #include <zephyr/logging/log.h>
 #include <zephyr/drivers/sensor.h>
 
-LOG_MODULE_REGISTER(temp_hum, LOG_LEVEL_DBG);
+LOG_MODULE_REGISTER(temp_hum, SENSORS_LOG_LEVEL);
 
 static const struct device *const si7021 = DEVICE_DT_GET_ONE(adafruit_si7021);
 

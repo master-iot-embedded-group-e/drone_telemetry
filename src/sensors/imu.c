@@ -3,6 +3,7 @@
 #include <zephyr/logging/log.h>
 #include <zephyr/drivers/sensor.h>
 #include "imu.h"
+#include "interface.h"
 
 
 /* Reference doc
@@ -16,7 +17,7 @@
 #define ATT_METHOD ATT_METHOD_GYRO
 #define BIAS_SAMPLES  100               /* 100 x 20 ms = 2 s at rest */
 
-LOG_MODULE_REGISTER(imu, LOG_LEVEL_INF);
+LOG_MODULE_REGISTER(imu, SENSORS_LOG_LEVEL);
 
 static const struct device *const mpu6050 = DEVICE_DT_GET_ONE(mpu6050);
 
@@ -197,9 +198,9 @@ static void imu_thread(void *p1, void *p2, void *p3)
 		// TODO(board check): remove. At rest |a| should be close to 9.81 m/s2.
 		if (++n % (1000 / IMU_PERIOD_MS) == 0)
 		{
-			LOG_INF("ax= %.2f m/s2 ay= %.2f m/s2 az= %.2f m/s2", (double)accel.x, (double)accel.y, (double)accel.z);
-			LOG_INF("gx= %.2f deg/s gy= %.2f deg/s gz= %.2f deg/s", (double)gyro.x, (double)gyro.y, (double)gyro.z);
-			LOG_INF("roll=%.2f deg pitch=%.1f yaw=%.2f deg",  (double)att.roll, (double)att.pitch, (double)att.yaw);
+			LOG_DBG("ax= %.2f m/s2 ay= %.2f m/s2 az= %.2f m/s2", (double)accel.x, (double)accel.y, (double)accel.z);
+			LOG_DBG("gx= %.2f deg/s gy= %.2f deg/s gz= %.2f deg/s", (double)gyro.x, (double)gyro.y, (double)gyro.z);
+			LOG_DBG("roll=%.2f deg pitch=%.1f yaw=%.2f deg",  (double)att.roll, (double)att.pitch, (double)att.yaw);
 		}
 	}
 }

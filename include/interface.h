@@ -3,6 +3,9 @@
 #define INTERFACE_H
 
 #include <zephyr/kernel.h>
+#include <zephyr/logging/log.h>
+
+#define SENSORS_LOG_LEVEL LOG_LEVEL_DBG
 
 /*
 Read https://docs.zephyrproject.org/latest/kernel/services/data_passing/message_queues.html#defining-a-message-queue
