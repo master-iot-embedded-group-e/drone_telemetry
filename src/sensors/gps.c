@@ -33,10 +33,10 @@ static void gps_snapshot_set(bool valid, const struct gps_snapshot *data)
 
 static void configure_gps(const struct device *gps)
 {
-    // get GGA NMEA statements only
+	// get GGA NMEA statements only
 	pa6h_send_command(gps, PMTK_SET_NMEA_OUTPUT_GGA);
-    // configure message frequency to 1 Hz
-    pa6h_send_command(gps, PMTK_SET_NMEA_UPDATE_1HZ);
+	// configure message frequency to 1 Hz
+	pa6h_send_command(gps, PMTK_SET_NMEA_UPDATE_1HZ);
 }
 
 int gps_thread(void)
