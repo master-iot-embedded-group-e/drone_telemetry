@@ -37,7 +37,7 @@ static void set_rgb_color(rgb_t *last_rgb, bool red, bool green, bool blue)
 	*last_rgb = rgb;
 }
 
-void fsm(Fsm_t *state, ldr_t *ldr, rgb_t *last_rgb, uint32_t button_event)
+void fsm(Fsm_t *state, uint8_t brightness, rgb_t *last_rgb, uint32_t button_event)
 {
 	// State evaluation
 	Fsm_t new_state = *state;
@@ -65,15 +65,15 @@ void fsm(Fsm_t *state, ldr_t *ldr, rgb_t *last_rgb, uint32_t button_event)
 		break;
 	case NORMAL:
 		k_event_post(&e_enable_devices, EV_ADC_ON);
-		if (ldr->brightness < 33)
+		if (brightness < 33)
 		{
 			set_rgb_color(last_rgb, true, false, false);
 		}
-		else if (ldr->brightness <= 66 && ldr->brightness >= 33)
+		else if (brightness <= 66 && brightness >= 33)
 		{
 			set_rgb_color(last_rgb, true, true, false);
 		}
-		else if (ldr->brightness > 66)
+		else if (brightness > 66)
 		{
 			set_rgb_color(last_rgb, false, true, false);
 		}

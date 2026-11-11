@@ -2,6 +2,7 @@
 #define CONTROL_H
 
 #include <stdbool.h>
+#include <stdint.h>
 #include "interface.h"
 
 #define FSM_INITIAL_STATE TEST
@@ -23,6 +24,6 @@ typedef struct
 
 extern const char *state_string[5];
 
-void fsm(Fsm_t *state, ldr_t *ldr, rgb_t *last_rgb, uint32_t button_event);
+void fsm(Fsm_t *state, uint8_t brightness, rgb_t *last_rgb, uint32_t button_event);
 
 #endif /* CONTROL_H */
