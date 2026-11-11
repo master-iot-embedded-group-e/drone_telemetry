@@ -1,14 +1,43 @@
+#include "gps.h"
+#include "interface.h"
+
 #include <zephyr/kernel.h>
 #include <zephyr/logging/log.h>
-#include "interface.h"
 #include <zephyr/drivers/sensor.h>
 #include "pa6h.h"
 
+#include <string.h>
+
 #define STACK_SIZE 1024
 #define PRIORITY 7
-#define LDR_PERIOD_MS 2000
 
 LOG_MODULE_REGISTER(gps, SENSORS_LOG_LEVEL);
+
+static struct gps_snapshot snapshot;
+static K_MUTEX_DEFINE(snapshot_lock);
+
+void gps_snapshot_get(struct gps_snapshot *out)
+{
+	k_mutex_lock(&snapshot_lock, K_FOREVER);
+	*out = snapshot;
+	k_mutex_unlock(&snapshot_lock);
+}
+
+static void gps_snapshot_set(bool valid, const struct gps_snapshot *data)
+{
+	k_mutex_lock(&snapshot_lock, K_FOREVER);
+	if (NULL != data) snapshot = *data;
+	snapshot.valid = valid;
+	k_mutex_unlock(&snapshot_lock);
+}
+
+static void configure_gps(const struct device *gps)
+{
+    // get GGA NMEA statements only
+	pa6h_send_command(gps, PMTK_SET_NMEA_OUTPUT_GGA);
+    // configure message frequency to 1 Hz
+    pa6h_send_command(gps, PMTK_SET_NMEA_UPDATE_1HZ);
+}
 
 int gps_thread(void)
 {

@@ -6,14 +6,11 @@
 #include "control.h"
 #include "button.h"
 #include "rgb.h"
-#include "pa6h.h"
 #include "imu.h"
 #include "ldr.h"
 
 LOG_MODULE_REGISTER(main, LOG_LEVEL_INF);
 
-// Instantiating message queues for GPS data
-K_MSGQ_DEFINE(q_gps_data, sizeof(pa6h_nmea_sentence), MAX_NUMBER_OF_MESSAGES, 1);
 K_EVENT_DEFINE(e_inputs);
 
 int main(void)

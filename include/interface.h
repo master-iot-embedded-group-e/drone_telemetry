@@ -7,12 +7,6 @@
 
 #define SENSORS_LOG_LEVEL LOG_LEVEL_DBG
 
-/*
-Read https://docs.zephyrproject.org/latest/kernel/services/data_passing/message_queues.html#defining-a-message-queue
-*/
-#define MAX_NUMBER_OF_MESSAGES 10
-extern struct k_msgq q_gps_data;
-
 // Event to signal de ADC to stop
 #define EV_ADC_ON BIT(0)
 extern struct k_event e_enable_devices;
