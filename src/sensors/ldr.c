@@ -34,7 +34,6 @@ static const struct gpio_dt_spec ldr_power =
 
 static int ldr_power_on(void)
 {
-    LOG_DBG("Turning on LDR power");
     int ret = gpio_power_on(&ldr_power);
     if (ret < 0)
     {
@@ -52,13 +51,11 @@ static int ldr_power_on(void)
         gpio_power_off(&ldr_power);
         return ret;
     }
-    LOG_DBG("LDR power turned on");
     return 0;
 }
 
 static int ldr_power_off(void)
 {
-    LOG_DBG("Turning off LDR power");
     // Release the ADC device before turning off the LDR power.
     int ret = pm_device_runtime_put(ldr.dev);
     if (ret < 0)
@@ -149,7 +146,6 @@ int ldr_read(void)
         return ret;
     }
 
-    LOG_DBG("Reading LDR value");
     uint16_t sample;
     struct adc_sequence sequence = {
         .buffer = &sample,
@@ -179,7 +175,6 @@ int ldr_read(void)
         return ret_off;
     }
 
-    LOG_DBG("LDR read complete: %d", sample);
 
 	int64_t uptime_ms = k_ticks_to_ms_floor64(k_uptime_ticks());
     uint8_t percentage = raw_to_percentage(sample);
