@@ -30,14 +30,6 @@ void producer_thread(void *p1, void *p2, void *p3)
 		return;
 	}
 
-	err = button_init();
-	if (err < 0)
-	{
-		LOG_ERR("ERROR: could not initialize the buttons. %d", err);
-		LOG_ERR("ERROR: Producer will not start");
-		return;
-	}
-
 	if (!device_is_ready(si7021))
 	{
 		LOG_ERR("ERROR: could not initialize si7021. %d", err);
