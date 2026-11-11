@@ -1,6 +1,5 @@
 #include "temp_hum.h"
 #include "interface.h"
-#include "zephyr/logging/log_core.h"
 
 #include <zephyr/kernel.h>
 #include <zephyr/device.h>
