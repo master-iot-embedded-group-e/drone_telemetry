@@ -15,7 +15,6 @@ extern struct k_msgq q_gps_data;
 extern struct k_event e_enable_devices;
 
 #define EV_BUTTON BIT(0)
-#define EV_LDR BIT(1)
 extern struct k_event e_inputs;
 
 #endif /* INTERFACE_H */

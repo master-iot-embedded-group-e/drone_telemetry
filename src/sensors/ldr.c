@@ -3,6 +3,7 @@
 #include "ldr.h"
 #include "gpio.h"
 
+#include <stdint.h>
 #include <zephyr/kernel.h>
 #include <zephyr/device.h>
 #include <zephyr/logging/log.h>
@@ -20,6 +21,10 @@
 #define LDR_ALWAYS_ON 0
 
 LOG_MODULE_REGISTER(ldr, LOG_LEVEL_INF);
+
+// Shared with readers only through imu_snapshot_get().
+static struct ldr_snapshot snapshot;
+static K_MUTEX_DEFINE(snapshot_lock);
 
 static const struct adc_dt_spec ldr =
     ADC_DT_SPEC_GET_BY_NAME(DT_PATH(zephyr_user), ldr);
@@ -113,13 +118,29 @@ static uint8_t raw_to_percentage(uint16_t raw)
     return (raw * 100) / ((1 << ADC_RESOLUTION) - 1);
 }
 
-int ldr_read(uint8_t *percentage)
+void ldr_snapshot_get(struct ldr_snapshot *out)
 {
-    if (percentage == NULL)
-    {
-        return -EINVAL;
-    }
+	k_mutex_lock(&snapshot_lock, K_FOREVER);
+	*out = snapshot;
+	k_mutex_unlock(&snapshot_lock);
+}
 
+static void ldr_snapshot_set(
+	bool valid,
+	int64_t *uptime_ms,
+    uint8_t *percentage,
+    uint8_t *brightness)
+{
+	k_mutex_lock(&snapshot_lock, K_FOREVER);
+	snapshot.valid = valid;
+	if (NULL != uptime_ms) snapshot.uptime_ms = *uptime_ms;
+	if (NULL != percentage) snapshot.percentage = *percentage;
+	if (NULL != brightness) snapshot.brightness = *brightness;
+	k_mutex_unlock(&snapshot_lock);
+}
+
+int ldr_read(void)
+{
     int ret = ldr_power_on();
     if (ret < 0)
     {
@@ -159,6 +180,18 @@ int ldr_read(uint8_t *percentage)
 
     LOG_DBG("LDR read complete: %d", sample);
 
-    *percentage = raw_to_percentage(sample);
+	int64_t uptime_ms = k_ticks_to_ms_floor64(k_uptime_ticks());
+    uint8_t percentage = raw_to_percentage(sample);
+    uint8_t brightness = 100 - percentage;
+    
+    ldr_snapshot_set(
+        true,
+		&uptime_ms,
+        &percentage,
+        &brightness);
+
+    LOG_INF("brightness %d", brightness);
+
     return 0;
 }
+

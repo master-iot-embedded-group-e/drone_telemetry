@@ -16,8 +16,6 @@ K_TIMER_DEFINE(ldr_timer, NULL, NULL);
 
 void producer_thread(void *p1, void *p2, void *p3)
 {
-	ldr_t ldr;
-	uint8_t ldr_percentage;
 	static const struct device *const si7021 = DEVICE_DT_GET_ONE(adafruit_si7021);
 	struct sensor_value temp_hum;
 	int err = 0;
@@ -53,20 +51,12 @@ void producer_thread(void *p1, void *p2, void *p3)
 		// function: that runs in ISR context, where adc_read() cannot block.
 		k_timer_status_sync(&ldr_timer);
 
-		err = ldr_read(&ldr_percentage);
+		err = ldr_read();
 		if (err < 0)
 		{
 			LOG_ERR("ERROR: could not read LDR: %d", err);
 			return;
 		}
-		// Convert LDR reading to brightness (inverted percentage)
-		ldr.brightness = 100 - ldr_percentage;
-		LOG_INF("LDR reading: %d%%", ldr.brightness);
-
-		// Send the LDR data to the message queue. If the queue is full, wait up to 10ms.
-		k_msgq_put(&q_ldr_data, &ldr, K_MSEC(10));
-		k_event_post(&e_inputs, EV_LDR);
-
 		err = sensor_sample_fetch(si7021);
 		if (err < 0)
 		{

@@ -60,7 +60,7 @@ int main(void)
 	while (1)
 	{
 		// This is where the thread actually stops until new events
-		ev_bits = k_event_wait_safe(&e_inputs, EV_BUTTON | EV_LDR, false, K_FOREVER);
+		ev_bits = k_event_wait_safe(&e_inputs, EV_BUTTON, false, K_FOREVER);
 		ldr_snapshot_get(&ldr);
 		fsm(&fsm_state, ldr.brightness, &last_rgb, ev_bits);
 	}
