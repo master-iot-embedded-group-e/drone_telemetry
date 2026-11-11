@@ -2,36 +2,34 @@
 #include <zephyr/logging/log.h>
 #include "interface.h"
 #include "ldr.h"
-#include "button.h"
-#include <zephyr/drivers/sensor.h>
+#include "temp_hum.h"
 
 #define STACK_SIZE 1024
 #define PRIORITY 7
-#define LDR_PERIOD_MS 2000
+#define AMBIENT_PERIOD_MS 2000
 
-LOG_MODULE_REGISTER(sensors, LOG_LEVEL_INF);
+LOG_MODULE_REGISTER(ambient, LOG_LEVEL_INF);
 
 // No expiry function: the thread synchronizes with k_timer_status_sync().
-K_TIMER_DEFINE(ldr_timer, NULL, NULL);
+K_TIMER_DEFINE(ambient_timer, NULL, NULL);
 
-void producer_thread(void *p1, void *p2, void *p3)
+void ambient_sensors_thread(void *p1, void *p2, void *p3)
 {
-	static const struct device *const si7021 = DEVICE_DT_GET_ONE(adafruit_si7021);
-	struct sensor_value temp_hum;
 	int err = 0;
 
 	err = ldr_init();
 	if (err < 0)
 	{
 		LOG_ERR("ERROR: could not initialize LDR. %d", err);
-		LOG_ERR("ERROR: Producer will not start");
+		LOG_ERR("ERROR: Ambient thread will not start");
 		return;
 	}
 
-	if (!device_is_ready(si7021))
+	err = temp_hum_init();
+	if (err < 0)
 	{
 		LOG_ERR("ERROR: could not initialize si7021. %d", err);
-		LOG_ERR("ERROR: Producer will not start");
+		LOG_ERR("ERROR: Ambient thread will not start");
 		return;
 	}
 
@@ -43,13 +41,13 @@ void producer_thread(void *p1, void *p2, void *p3)
 	// its expiry handler with an absolute timeout (kernel/timer.c, needs
 	// CONFIG_TIMEOUT_64BIT), so expirations stay on exact multiples of the period.
 	// K_NO_WAIT: first reading right away, so the LED turns on without a 2 s wait.
-	k_timer_start(&ldr_timer, K_NO_WAIT, K_MSEC(LDR_PERIOD_MS));
+	k_timer_start(&ambient_timer, K_NO_WAIT, K_MSEC(AMBIENT_PERIOD_MS));
 
 	while (1)
 	{
 		// The ADC is read here, in thread context, and not in a timer expiry
 		// function: that runs in ISR context, where adc_read() cannot block.
-		k_timer_status_sync(&ldr_timer);
+		k_timer_status_sync(&ambient_timer);
 
 		err = ldr_read();
 		if (err < 0)
@@ -57,30 +55,22 @@ void producer_thread(void *p1, void *p2, void *p3)
 			LOG_ERR("ERROR: could not read LDR: %d", err);
 			return;
 		}
-		err = sensor_sample_fetch(si7021);
-		if (err < 0)
-		{
-			printk("fetch: %d\n", err);
-		}
 
-		err = sensor_channel_get(si7021, SENSOR_CHAN_AMBIENT_TEMP, &temp_hum);
-		printk("temp: %f\n", sensor_value_to_double(&temp_hum));
-		err = sensor_channel_get(si7021, SENSOR_CHAN_HUMIDITY, &temp_hum);
-		printk("hum: %f\n", sensor_value_to_double(&temp_hum));
+		temp_hum_read();
 
 		// If the ADC is marked as disabled, stop the timer and wait here. A running
 		// timer would wake the CPU from Stop mode every period for nothing, and its
 		// expiries would pile up in its status count while nobody reads.
 		if (!k_event_test(&e_enable_devices, EV_ADC_ON))
 		{
-			k_timer_stop(&ldr_timer);
+			k_timer_stop(&ambient_timer);
 			k_event_wait(&e_enable_devices, EV_ADC_ON, false, K_FOREVER);
 			// Read right away when sampling is enabled again.
-			k_timer_start(&ldr_timer, K_NO_WAIT, K_MSEC(LDR_PERIOD_MS));
+			k_timer_start(&ambient_timer, K_NO_WAIT, K_MSEC(AMBIENT_PERIOD_MS));
 		}
 	}
 }
 
-// Register and start the producer thread automatically using Zephyr's macro.
-K_THREAD_DEFINE(producer_thread_id, STACK_SIZE, producer_thread,
+// Register and start the ambient sensors thread automatically using Zephyr's macro.
+K_THREAD_DEFINE(ambient_sensors_thread_id, STACK_SIZE, ambient_sensors_thread,
 				NULL, NULL, NULL, PRIORITY, 0, 0);
