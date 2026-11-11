@@ -20,21 +20,25 @@ int gps_thread(void)
 		return 0;
 	}
 	k_sleep(K_MSEC(1000));
-    // get GGA NMEA statements only
-	pa6h_send_command(gps, PMTK_SET_NMEA_OUTPUT_GGA);
-    // configure message frequency to 1 Hz
-    pa6h_send_command(gps, PMTK_SET_NMEA_UPDATE_1HZ);
+	configure_gps(gps);
 
 	LOG_INF("PA6H ready; forwarding raw NMEA sentences\n");
 	while (true) {
-		int err = pa6h_read_sentence(gps, &sentence, K_MSEC(1000));
+		int err = pa6h_read_sentence(gps, &sentence, K_MSEC(1200));
 
 		if (err == 0) {
-			LOG_DBG("%s", sentence);
-		} else if (err != -EAGAIN) {
-			LOG_ERR("Could not read NMEA sentence: %d", err);
+			if (strncmp(sentence + 3, "GGA", 3) == 0) {
+				LOG_DBG("%s", sentence);
+			} else if (strncmp(sentence, "$PMTK", 5) != 0) {
+				LOG_WRN("Unexpected sentence, reconfiguring PA6H");
+				configure_gps(gps);
+			}
+		} else {
+			if (err != -EAGAIN) {
+				LOG_ERR("Could not read NMEA sentence: %d", err);
+			}
+			gps_snapshot_set(false, NULL);
 		}
-        k_sleep(K_MSEC(1000));
 	}
 }
 
