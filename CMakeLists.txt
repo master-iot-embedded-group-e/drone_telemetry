@@ -14,7 +14,8 @@ zephyr_include_directories(${CMAKE_CURRENT_LIST_DIR}/include)
 target_sources(app PRIVATE
     src/main.c
     src/control.c
-    src/test_mode_report.c
+    src/utils/test_mode_report.c
+    src/utils/nmea_gga.c
     src/sensors/ambient.c
     src/sensors/ldr.c
     src/sensors/temp_hum.c

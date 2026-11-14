@@ -32,6 +32,14 @@ static size_t append_gps(char *buf, size_t len, size_t pos, const struct gps_sna
 		return append(buf, len, pos, "GPS: n/a\n");
 	}
 
+	if (0 == gps->fix)
+	{
+		return append(buf, len, pos,
+			      "GPS: fix=0 sats=%02u lat=n/a lon=n/a alt=n/a time=%02u:%02u:%02u\n",
+			      (unsigned int)gps->sats, (unsigned int)gps->time.hour,
+			      (unsigned int)gps->time.min, (unsigned int)gps->time.sec);
+	}
+
 	pos = append(buf, len, pos, "GPS: fix=%u sats=%02u lat=",
 		     (unsigned int)gps->fix, (unsigned int)gps->sats);
 	pos = append_udeg(buf, len, pos, gps->lat_udeg, 2);
