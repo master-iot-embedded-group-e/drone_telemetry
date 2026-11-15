@@ -35,6 +35,7 @@ int main(void)
 		.event_bits = 0,
 		.loop_period = TEST_REPORT_PERIOD_MS
 	};
+	uint32_t loop_period = control.loop_period;
 
 	int err_button = button_init();
 	if (err_button < 0)
@@ -64,11 +65,15 @@ int main(void)
 
 	while (1)
 	{
-		k_timer_start(&tick_timer, K_MSEC(control.loop_period), K_MSEC(control.loop_period));
 		// This is where the thread actually stops until new events
 		control.event_bits = k_event_wait_safe(&e_inputs, EV_BUTTON | EV_TICK, false, K_FOREVER);
 		if (control.event_bits){
 			fsm(&control);
+		}
+
+		if (loop_period != control.loop_period) {
+			k_timer_start(&tick_timer, K_MSEC(control.loop_period), K_MSEC(control.loop_period));
+			loop_period = control.loop_period;
 		}
 	}
 }
