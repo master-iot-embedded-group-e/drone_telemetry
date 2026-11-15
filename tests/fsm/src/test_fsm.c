@@ -13,7 +13,7 @@ FAKE_VALUE_FUNC(int, rgb_set,  bool, bool, bool);
 
 
 struct fsm_fixture {
-	ldr_t ldr_data;
+	uint8_t brightness;
 	Fsm_t fsm_state;
 	rgb_t rgb;
 };
@@ -25,13 +25,13 @@ typedef enum {
 
 static void press_b1(struct fsm_fixture *fixture)
 {
-    fsm(&fixture->fsm_state, &fixture->ldr_data, &fixture->rgb, FSM_EV_BUTTON);
+    fsm(&fixture->fsm_state, fixture->brightness, &fixture->rgb, FSM_EV_BUTTON);
 }
 
-//static void new_ldr_sample(struct fsm_fixture *fixture, uint16_t brightness)
+//static void new_ldr_sample(struct fsm_fixture *fixture, uint8_t brightness)
 //{
-//        fixture->ldr_data.brightness = brightness;
-//        fsm(&fixture->fsm_state, &fixture->ldr_data, &fixture->rgb, FSM_EV_LDR);
+//        fixture->brightness = brightness;
+//        fsm(&fixture->fsm_state, fixture->brightness, &fixture->rgb, FSM_EV_LDR);
 //}
 
 static void *fsm_setup(void)
@@ -52,7 +52,7 @@ static void fsm_before(void *f)
 
     fixture->fsm_state = FSM_INITIAL_STATE;
     fixture->rgb = (rgb_t){0};
-    fixture->ldr_data.brightness = 0;
+    fixture->brightness = 0;
 
 }
 
@@ -79,7 +79,7 @@ ZTEST_SUITE(
 ZTEST_F(fsm, test_init)
 {
     for (int i= 0; i<10 ; i++) {
-        fsm(&fixture->fsm_state, &fixture->ldr_data, &fixture->rgb, 0);
+        fsm(&fixture->fsm_state, fixture->brightness, &fixture->rgb, 0);
         zassert_equal(TEST, FSM_INITIAL_STATE, "initial state is wrong");
         zassert_equal(TEST, fixture->fsm_state, "initial state is wrong");
         zassert_equal(false, fixture->rgb.red, "initial state is wrong for red led");

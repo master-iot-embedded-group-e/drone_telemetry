@@ -1,0 +1,222 @@
+#include <math.h>
+#include <zephyr/kernel.h>
+#include <zephyr/logging/log.h>
+#include <zephyr/drivers/sensor.h>
+#include "imu.h"
+#include "interface.h"
+
+
+/* Reference doc
+ * https://www.cl.cam.ac.uk/techreports/UCAM-CL-TR-696.pdf
+ */
+
+#define PRIORITY 5
+#define IMU_PERIOD_MS 20 // 50 hz
+#define ATT_METHOD_GYRO 1
+#define ATT_METHOD_PROJECTION 2
+#define ATT_METHOD ATT_METHOD_GYRO
+#define BIAS_SAMPLES  100               /* 100 x 20 ms = 2 s at rest */
+
+LOG_MODULE_REGISTER(imu, SENSORS_LOG_LEVEL);
+
+static const struct device *const mpu6050 = DEVICE_DT_GET_ONE(mpu6050);
+
+// Shared with readers only through imu_snapshot_get().
+static struct imu_snapshot snapshot;
+static K_MUTEX_DEFINE(snapshot_lock);
+
+// No expiry function: the thread synchronizes with k_timer_status_sync().
+K_TIMER_DEFINE(imu_timer, NULL, NULL);
+
+// bias gyro values
+static gyro_dps_t gyro_bias;
+
+void imu_snapshot_get(struct imu_snapshot *out)
+{
+	k_mutex_lock(&snapshot_lock, K_FOREVER);
+	*out = snapshot;
+	k_mutex_unlock(&snapshot_lock);
+}
+
+static void imu_snapshot_set(
+	bool valid,
+	int64_t *uptime_ms,
+	accel_ms2_t *acc,
+	gyro_dps_t *gyro,
+	att_deg_t *att)
+{
+	k_mutex_lock(&snapshot_lock, K_FOREVER);
+	snapshot.valid = valid;
+	if (NULL != uptime_ms) snapshot.uptime_ms = *uptime_ms;
+	if (NULL != acc) snapshot.accel_ms2 = *acc;
+	if (NULL != gyro) snapshot.gyro_dps = *gyro;
+	if (NULL != att) snapshot.att_deg = *att;
+	k_mutex_unlock(&snapshot_lock);
+}
+
+static int imu_read(accel_ms2_t *accel, gyro_dps_t *gyro)
+{
+	struct sensor_value a[3];
+	struct sensor_value g[3];
+	int err;
+	const float rad2deg = (180.0f / 3.14159265f);
+
+	err = sensor_sample_fetch(mpu6050);
+	if (err == 0)
+	{
+		if (NULL != accel) err = sensor_channel_get(mpu6050, SENSOR_CHAN_ACCEL_XYZ, a);
+	}
+	if (err == 0)
+	{
+		if(NULL != gyro) err = sensor_channel_get(mpu6050, SENSOR_CHAN_GYRO_XYZ, g);
+	}
+	if (err < 0)
+	{
+		return err;
+	}
+	if (NULL != accel){
+		accel->x = sensor_value_to_float(&a[0]);
+		accel->y = sensor_value_to_float(&a[1]);
+		accel->z = sensor_value_to_float(&a[2]);
+
+	}
+	if(NULL != gyro){
+		// The driver gives rad/s; TEST prints deg/s, so convert once here.
+		gyro->x = sensor_value_to_float(&g[0]) * rad2deg;
+		gyro->y = sensor_value_to_float(&g[1]) * rad2deg;
+		gyro->z = sensor_value_to_float(&g[2]) * rad2deg;
+	}
+	return 0;
+}
+
+#if ATT_METHOD == ATT_METHOD_GYRO
+static void get_att(att_deg_t *att, const gyro_dps_t *gyro,
+                       const accel_ms2_t *accel, float dt_s)
+{
+        ARG_UNUSED(accel);
+        att->roll += (gyro->x - gyro_bias.x)* dt_s;
+        att->pitch += (gyro->y - gyro_bias.y)* dt_s;
+        att->yaw += (gyro->z - gyro_bias.z)* dt_s;
+}
+#elif ATT_METHOD == ATT_METHOD_PROJECTION
+static void get_att(att_deg_t *att, const gyro_dps_t *gyro,
+                       const accel_ms2_t *accel, float dt_s)
+{
+	const float rad2deg = (180.0f / 3.14159265f);
+        att->roll = atan2f(accel->y, accel->z) * rad2deg;
+        att->pitch = atan2f(-accel->x,
+                            sqrtf(accel->y * accel->y + accel->z * accel->z)) * rad2deg;
+        att->yaw += (gyro->z - gyro_bias.z) * dt_s;
+}
+#endif
+
+static int gyro_bias_estimate(gyro_dps_t *bias)
+{
+        gyro_dps_t g;
+        gyro_dps_t sum = {0};
+        int samples = 0;
+
+        for (int i = 0; i < BIAS_SAMPLES; i++)
+        {
+                if (imu_read(NULL, &g) == 0)
+                {
+                        sum.x += g.x;
+                        sum.y += g.y;
+                        sum.z += g.z;
+                        samples++;
+                }
+                k_msleep(IMU_PERIOD_MS);
+        }
+
+        if (samples < BIAS_SAMPLES / 2)
+        {
+                return -EIO;
+        }
+        bias->x = sum.x / samples;
+        bias->y = sum.y / samples;
+        bias->z = sum.z / samples;
+        return 0;
+}
+
+static void imu_thread(void *p1, void *p2, void *p3)
+{
+	accel_ms2_t accel;
+	gyro_dps_t gyro;
+	att_deg_t att = {0};
+	int64_t prev_ticks = 0;
+	bool have_prev = false;
+	uint32_t n = 0;
+	float delta_time_s = 0;
+	int64_t uptime_ms = 0;
+
+	LOG_INF("thread init, calibration running. 2 seconds steady");
+	if(gyro_bias_estimate(&gyro_bias) < 0)
+	{
+		LOG_WRN("calibration failed");
+	}
+	k_timer_start(&imu_timer, K_NO_WAIT, K_MSEC(IMU_PERIOD_MS));
+
+	while (1)
+	{
+		k_timer_status_sync(&imu_timer);
+
+		int err = imu_read(&accel, &gyro);
+		int64_t now_ticks = k_uptime_ticks();
+
+		if (err < 0)
+		{
+			delta_time_s = 0;
+			have_prev = false;
+			imu_snapshot_set(
+				false,
+				NULL,
+				NULL,
+				NULL,
+				NULL
+			);
+			LOG_ERR("read failed: %d", err);
+			continue;
+		}
+
+		if (have_prev)
+		{
+			delta_time_s = (float)(now_ticks - prev_ticks) / CONFIG_SYS_CLOCK_TICKS_PER_SEC;
+			get_att(&att, &gyro, &accel, delta_time_s);
+
+		}
+		prev_ticks = now_ticks;
+		have_prev = true;
+		uptime_ms = k_ticks_to_ms_floor64(now_ticks);
+		imu_snapshot_set(
+			true,
+			&uptime_ms,
+			&accel,
+			&gyro,
+			&att
+		);
+
+		// TODO(board check): remove. At rest |a| should be close to 9.81 m/s2.
+		if (++n % (1000 / IMU_PERIOD_MS) == 0)
+		{
+			LOG_DBG("ax= %.2f m/s2 ay= %.2f m/s2 az= %.2f m/s2", (double)accel.x, (double)accel.y, (double)accel.z);
+			LOG_DBG("gx= %.2f deg/s gy= %.2f deg/s gz= %.2f deg/s", (double)gyro.x, (double)gyro.y, (double)gyro.z);
+			LOG_DBG("roll=%.2f deg pitch=%.1f yaw=%.2f deg",  (double)att.roll, (double)att.pitch, (double)att.yaw);
+		}
+	}
+}
+
+// Defined stopped (K_TICKS_FOREVER); imu_init() starts it once the device is ready.
+K_THREAD_DEFINE(imu_thread_id, 1024, imu_thread, NULL, NULL, NULL, PRIORITY, 0,
+		K_TICKS_FOREVER);
+
+int imu_init(void)
+{
+	if (!device_is_ready(mpu6050))
+	{
+		LOG_ERR("MPU6050 not ready");
+		return -ENODEV;
+	}
+
+	k_thread_start(imu_thread_id);
+	return 0;
+}

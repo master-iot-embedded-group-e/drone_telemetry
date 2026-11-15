@@ -1,40 +1,118 @@
+#include "gps.h"
+#include "interface.h"
+
+#include <stdint.h>
 #include <zephyr/kernel.h>
 #include <zephyr/logging/log.h>
-#include "interface.h"
 #include <zephyr/drivers/sensor.h>
 #include "pa6h.h"
 
+#include <string.h>
+
 #define STACK_SIZE 1024
 #define PRIORITY 7
-#define LDR_PERIOD_MS 2000
+#define INITIAL_UPDATE_RATE UR_2Hz
 
-LOG_MODULE_REGISTER(gps, LOG_LEVEL_INF);
+LOG_MODULE_REGISTER(gps, SENSORS_LOG_LEVEL);
+
+static struct gps_snapshot snapshot;
+static K_MUTEX_DEFINE(snapshot_lock);
+static K_MUTEX_DEFINE(update_rate_lock);
+
+static const struct device *gps = DEVICE_DT_GET_ONE(adafruit_pa6h);
+static gps_update_rate_hz_t _update_rate = INITIAL_UPDATE_RATE;
+
+void gps_snapshot_get(struct gps_snapshot *out)
+{
+	k_mutex_lock(&snapshot_lock, K_FOREVER);
+	*out = snapshot;
+	k_mutex_unlock(&snapshot_lock);
+}
+
+static void gps_snapshot_set(bool valid, const struct gps_snapshot *data)
+{
+	k_mutex_lock(&snapshot_lock, K_FOREVER);
+	if (NULL != data) snapshot = *data;
+	snapshot.valid = valid;
+	k_mutex_unlock(&snapshot_lock);
+}
+
+static void _set_update_rate_hz(gps_update_rate_hz_t update_rate)
+{
+	const char *update_rate_string;
+	switch (update_rate) {
+		case UR_1Hz:
+			update_rate_string = PMTK_SET_NMEA_UPDATE_1HZ;
+			break;
+		case UR_2Hz:
+			update_rate_string = PMTK_SET_NMEA_UPDATE_2HZ;
+			break;
+		case UR_5Hz:
+			update_rate_string = PMTK_SET_NMEA_UPDATE_5HZ;
+			break;
+		case UR_10Hz:
+			update_rate_string = PMTK_SET_NMEA_UPDATE_10HZ;
+			break;
+		default:
+			update_rate_string = NULL;
+			break;
+	}
+	if (NULL != update_rate_string) pa6h_send_command(gps, update_rate_string);
+}
+
+static void configure_gps(gps_update_rate_hz_t update_rate)
+{
+	// get GGA NMEA statements only
+	pa6h_send_command(gps, PMTK_SET_NMEA_OUTPUT_GGA);
+	// configure message frequency to 1 Hz
+	_set_update_rate_hz(update_rate);
+}
+
+int gps_set_update_rate_hz(gps_update_rate_hz_t update_rate)
+{
+	k_mutex_lock(&update_rate_lock, K_FOREVER);
+	_update_rate = update_rate;
+	k_mutex_unlock(&update_rate_lock);
+	return 0;
+}
 
 int gps_thread(void)
 {
-	const struct device *gps = DEVICE_DT_GET_ONE(adafruit_pa6h);
 	pa6h_nmea_sentence sentence;
+	gps_update_rate_hz_t update_rate = INITIAL_UPDATE_RATE;
+	int err = 0;
 
 	if (!device_is_ready(gps)) {
-		LOG_ERR("PA6H device not ready\n");
+		LOG_ERR("PA6H device not ready");
 		return 0;
 	}
 	k_sleep(K_MSEC(1000));
-    // get GGA NMEA statements only
-	pa6h_send_command(gps, PMTK_SET_NMEA_OUTPUT_GGA);
-    // configure message frequency to 1 Hz
-    pa6h_send_command(gps, PMTK_SET_NMEA_UPDATE_1HZ);
+	// get GGA NMEA statements only
+	configure_gps(update_rate);
 
-	LOG_INF("PA6H ready; forwarding raw NMEA sentences\n");
+	LOG_INF("PA6H ready; forwarding raw NMEA sentences");
 	while (true) {
-		int err = pa6h_read_sentence(gps, &sentence, K_MSEC(1000));
+		k_mutex_lock(&update_rate_lock, K_FOREVER);
+		if (update_rate != _update_rate) {
+			_set_update_rate_hz(_update_rate);
+			update_rate = _update_rate;
+		}
+		k_mutex_unlock(&update_rate_lock);
+		err = pa6h_read_sentence(gps, &sentence, K_MSEC(1200));
 
 		if (err == 0) {
-			LOG_INF("%s", sentence);
-		} else if (err != -EAGAIN) {
-			LOG_ERR("Could not read NMEA sentence: %d", err);
+			if (strncmp(sentence + 3, "GGA", 3) == 0) {
+				LOG_DBG("%s", sentence);
+			} else if (strncmp(sentence, "$PMTK", 5) != 0) {
+				LOG_WRN("Unexpected sentence, reconfiguring PA6H");
+				configure_gps(update_rate);
+			}
+		} else {
+			if (err != -EAGAIN) {
+				LOG_ERR("Could not read NMEA sentence: %d", err);
+			}
+			gps_snapshot_set(false, NULL);
 		}
-        k_sleep(K_MSEC(1000));
 	}
 }
 
