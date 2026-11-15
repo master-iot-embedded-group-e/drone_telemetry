@@ -62,6 +62,7 @@ int main(void)
 
 	LOG_INF("control init");
 	fsm(&control);
+	k_timer_start(&tick_timer, K_MSEC(control.loop_period), K_MSEC(control.loop_period));
 
 	while (1)
 	{
