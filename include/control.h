@@ -8,6 +8,10 @@
 
 #define FSM_INITIAL_STATE TEST
 
+#define NORMAL_REPORT_PERIOD_MS 5000
+#define TEST_REPORT_PERIOD_MS 2000
+#define SIMU_REPORT_PERIOD_MS 100
+
 typedef enum
 {
 	TEST = 1U,
