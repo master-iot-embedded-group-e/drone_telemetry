@@ -5,7 +5,7 @@
 #include <zephyr/kernel.h>
 #include <zephyr/logging/log.h>
 
-#define APP_LOG_LEVEL LOG_LEVEL_INF
+#define APP_LOG_LEVEL LOG_LEVEL_NONE
 
 // Event to signal de ADC to stop
 #define EV_ADC_ON BIT(0)
