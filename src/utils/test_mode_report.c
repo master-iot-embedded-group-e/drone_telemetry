@@ -2,6 +2,7 @@
 
 #include <stdarg.h>
 #include <stdio.h>
+#include <zephyr/kernel.h>
 
 static size_t append(char *buf, size_t len, size_t pos, const char *fmt, ...)
 {
@@ -31,6 +32,7 @@ static size_t append_gps(char *buf, size_t len, size_t pos, const struct gps_sna
 	{
 		return append(buf, len, pos, "GPS: n/a\n");
 	}
+		(unsigned int)gps->time.min, (unsigned int)gps->time.sec);
 
 	if (0 == gps->fix)
 	{
