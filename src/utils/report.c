@@ -1,4 +1,4 @@
-#include "test_mode_report.h"
+#include "report.h"
 
 #include <stdarg.h>
 #include <stdio.h>

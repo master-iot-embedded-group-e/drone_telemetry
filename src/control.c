@@ -5,7 +5,7 @@
 #include "control.h"
 #include "rgb.h"
 #include "button.h"
-#include "test_mode_report.h"
+#include "report.h"
 
 LOG_MODULE_REGISTER(control, APP_LOG_LEVEL);
 

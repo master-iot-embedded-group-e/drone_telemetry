@@ -7,7 +7,6 @@
 #include "button.h"
 #include "rgb.h"
 #include "imu.h"
-#include "test_mode_report.h"
 
 LOG_MODULE_REGISTER(main, APP_LOG_LEVEL);
 

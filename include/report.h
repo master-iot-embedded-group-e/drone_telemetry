@@ -1,5 +1,5 @@
-#ifndef TEST_MODE_REPORT_H
-#define TEST_MODE_REPORT_H
+#ifndef REPORT_H
+#define REPORT_H
 
 #include <stddef.h>
 #include "gps.h"
@@ -17,4 +17,4 @@ size_t test_report_format(
 	const struct ldr_snapshot *ldr,
 	const struct temp_hum_snapshot *env);
 
-#endif /* TEST_MODE_REPORT_H */
+#endif /* REPORT_H */
