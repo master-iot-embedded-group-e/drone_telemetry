@@ -8,6 +8,7 @@
 #include "temp_hum.h"
 
 #define TEST_REPORT_PERIOD_MS 2000
+#define SIMU_REPORT_PERIOD_MS 100
 #define TEST_REPORT_MAX_LEN 512
 
 size_t test_report_format(

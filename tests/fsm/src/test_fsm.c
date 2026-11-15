@@ -9,19 +9,12 @@
 // https://github.com/meekrosoft/fff
 
 DEFINE_FFF_GLOBALS;
-FAKE_VALUE_FUNC(int, rgb_set_color, rgb_t *, rgb_t);
-
-static int rgb_set_color_ok(rgb_t *last_rgb, rgb_t color)
-{
-    *last_rgb = color;
-    return 0;
-}
+FAKE_VALUE_FUNC(int, rgb_set_color, rgb_t);
 
 
 struct fsm_fixture {
 	uint8_t brightness;
 	Fsm_t fsm_state;
-	rgb_t rgb;
 };
 
 typedef enum {
@@ -31,13 +24,13 @@ typedef enum {
 
 static void press_b1(struct fsm_fixture *fixture)
 {
-    fsm(&fixture->fsm_state, fixture->brightness, &fixture->rgb, FSM_EV_BUTTON);
+    fsm(&fixture->fsm_state, fixture->brightness, FSM_EV_BUTTON);
 }
 
 //static void new_ldr_sample(struct fsm_fixture *fixture, uint8_t brightness)
 //{
 //        fixture->brightness = brightness;
-//        fsm(&fixture->fsm_state, fixture->brightness, &fixture->rgb, FSM_EV_LDR);
+//        fsm(&fixture->fsm_state, fixture->brightness, FSM_EV_LDR);
 //}
 
 static void *fsm_setup(void)
@@ -53,12 +46,10 @@ static void fsm_before(void *f)
 
 
     RESET_FAKE(rgb_set_color);
-    rgb_set_color_fake.custom_fake = rgb_set_color_ok;
     FFF_RESET_HISTORY();
     k_event_clear(&e_enable_devices, EV_ADC_ON);
 
     fixture->fsm_state = FSM_INITIAL_STATE;
-    fixture->rgb = (rgb_t){0};
     fixture->brightness = 0;
 
 }
@@ -86,12 +77,12 @@ ZTEST_SUITE(
 ZTEST_F(fsm, test_init)
 {
     for (int i= 0; i<10 ; i++) {
-        fsm(&fixture->fsm_state, fixture->brightness, &fixture->rgb, 0);
+        fsm(&fixture->fsm_state, fixture->brightness, 0);
         zassert_equal(TEST, FSM_INITIAL_STATE, "initial state is wrong");
         zassert_equal(TEST, fixture->fsm_state, "initial state is wrong");
-        zassert_equal(false, fixture->rgb.red, "initial state is wrong for red led");
-        zassert_equal(false, fixture->rgb.green, "initial state is wrong for green led");
-        zassert_equal(true, fixture->rgb.blue, "initial state is wrong for blue led");
+        zassert_equal(false, rgb_set_color_fake.arg0_val.red, "initial state is wrong for red led");
+        zassert_equal(false, rgb_set_color_fake.arg0_val.green, "initial state is wrong for green led");
+        zassert_equal(true, rgb_set_color_fake.arg0_val.blue, "initial state is wrong for blue led");
     }
 }
 

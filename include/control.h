@@ -17,8 +17,9 @@ typedef enum
 } Fsm_t;
 
 typedef struct {
-	Fsm_t *state;
-	uint32_t button_event;
+	Fsm_t state;
+	uint32_t event_bits;
+	uint32_t loop_period;
 } Control_t;
 
 extern const char *state_string[5];

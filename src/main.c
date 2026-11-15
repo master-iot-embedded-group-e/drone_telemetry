@@ -53,11 +53,11 @@ int main(void)
               Authors:\n \
                 - Omar Pineiro\n \
                 - Carlos Egea\n\n");
-	struct ldr_snapshot ldr;
-	Fsm_t fsm_state = FSM_INITIAL_STATE;
-	// The LEDs are configured GPIO_OUTPUT_INACTIVE, so they start off.
-	rgb_t last_rgb = {0};
-	uint32_t ev_bits = 0;
+	Control_t control = {
+		.state = FSM_INITIAL_STATE,
+		.event_bits = 0,
+		.loop_period = TEST_REPORT_PERIOD_MS
+	};
 
 	int err_button = button_init();
 	if (err_button < 0)
@@ -83,25 +83,15 @@ int main(void)
 	k_event_post(&e_enable_devices, EV_ADC_ON);
 
 	LOG_INF("control init");
-	LOG_INF("fsm: %s", state_string[fsm_state]);
-	ldr_snapshot_get(&ldr);
-	fsm(&fsm_state, ldr.brightness, &last_rgb, 0);
-	k_timer_start(&tick_timer, K_MSEC(TEST_REPORT_PERIOD_MS), K_MSEC(TEST_REPORT_PERIOD_MS));
+	fsm(&control);
 
 	while (1)
 	{
+		k_timer_start(&tick_timer, K_MSEC(control.loop_period), K_MSEC(control.loop_period));
 		// This is where the thread actually stops until new events
-		ev_bits = k_event_wait_safe(&e_inputs, EV_BUTTON | EV_TICK, false, K_FOREVER);
-		ldr_snapshot_get(&ldr);
-		fsm(&fsm_state, ldr.brightness, &last_rgb, ev_bits & EV_BUTTON);
-		if ((ev_bits & EV_TICK) && fsm_state == TEST)
-		{
-			test_report_print();
-			k_timer_start(&tick_timer, K_MSEC(TEST_REPORT_PERIOD_MS), K_MSEC(TEST_REPORT_PERIOD_MS));
-		}
-		if ((ev_bits & EV_TICK) && SIMU == fsm_state) {
-			k_timer_start(&tick_timer, K_MSEC(SIMU_REPORT_PERIOD_MS), K_MSEC(SIMU_REPORT_PERIOD_MS));
-
+		control.event_bits = k_event_wait_safe(&e_inputs, EV_BUTTON | EV_TICK, false, K_FOREVER);
+		if (control.event_bits){
+			fsm(&control);
 		}
 	}
 }
