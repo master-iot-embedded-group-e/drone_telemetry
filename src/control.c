@@ -38,7 +38,7 @@ void fsm(Control_t *control)
 {
 	// State evaluation
 	Fsm_t new_state = control->state;
-	if (control->event_bits == EV_BUTTON) {
+	if (control->event_bits & EV_BUTTON) {
 		new_state = (control->state + 1) & 0x03;
 		if (new_state == 0) new_state = FSM_INITIAL_STATE;
 	}
@@ -66,7 +66,15 @@ void fsm(Control_t *control)
 		}
 		break;
 	case NORMAL:
-		k_event_post(&e_enable_devices, EV_ADC_ON);
+		rgb_set_color((rgb_t){
+				.red = (control->drone == PROBLEM),
+				.green = false,
+				.blue = false});
+		control->loop_period = NORMAL_REPORT_PERIOD_MS;
+		if (control->event_bits & EV_TICK)
+		{
+			test_report_print();
+		}
 		break;
 
 	case SIMU:
@@ -77,6 +85,40 @@ void fsm(Control_t *control)
 
 	default:
 		LOG_WRN("Unexpected state: %d", (uint8_t)control->state);
+		break;
+	}
+}
+
+void drone(Drone_State_t *state)
+{
+	// State evaluation
+	Drone_State_t new_state = *state;
+/* TODO: aqui hay que incluir las comprobaciones de fallo, o vuelo para cambiar de estado
+	if (control->event_bits & EV_BUTTON) {
+		new_state = (control->state + 1) & 0x03;
+		if (new_state == 0) new_state = FSM_INITIAL_STATE;
+	}
+*/
+	// Evaluate and store new state
+	if (*state != new_state)
+	{
+	}
+	*state = new_state;
+
+	// Evaluate outputs
+	switch ((uint8_t)*state)
+	{
+	case IDLE:
+		break;
+	case FLYING:
+		break;
+
+	case PROBLEM:
+		break;
+
+
+	default:
+		LOG_WRN("Unexpected state: %d", (uint8_t)*state);
 		break;
 	}
 }

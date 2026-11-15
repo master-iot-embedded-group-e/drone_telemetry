@@ -16,8 +16,16 @@ typedef enum
 	//ADVANCED = 8U // Disabled for now
 } Fsm_t;
 
+typedef enum
+{
+	IDLE = 1U,
+	FLYING = 2U,
+	PROBLEM = 3U,
+} Drone_State_t;
+
 typedef struct {
 	Fsm_t state;
+	Drone_State_t drone;
 	uint32_t event_bits;
 	uint32_t loop_period;
 } Control_t;
