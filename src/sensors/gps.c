@@ -13,7 +13,7 @@
 #define PRIORITY 7
 #define INITIAL_UPDATE_RATE UR_2Hz
 
-LOG_MODULE_REGISTER(gps, SENSORS_LOG_LEVEL);
+LOG_MODULE_REGISTER(gps, APP_LOG_LEVEL);
 
 static struct gps_snapshot snapshot;
 static K_MUTEX_DEFINE(snapshot_lock);

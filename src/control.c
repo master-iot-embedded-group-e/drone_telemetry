@@ -5,7 +5,7 @@
 #include "rgb.h"
 #include "button.h"
 
-LOG_MODULE_REGISTER(control, LOG_LEVEL_INF);
+LOG_MODULE_REGISTER(control, APP_LOG_LEVEL);
 
 K_EVENT_DEFINE(e_enable_devices);
 

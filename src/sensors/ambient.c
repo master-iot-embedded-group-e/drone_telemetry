@@ -8,7 +8,7 @@
 #define PRIORITY 7
 #define LDR_PERIOD_MS 2000
 
-LOG_MODULE_REGISTER(sensors, LOG_LEVEL_INF);
+LOG_MODULE_REGISTER(sensors, APP_LOG_LEVEL);
 
 // No expiry function: the thread synchronizes with k_timer_status_sync().
 K_TIMER_DEFINE(ldr_timer, NULL, NULL);

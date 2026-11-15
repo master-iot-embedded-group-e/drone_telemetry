@@ -21,7 +21,7 @@
  */
 #define LDR_ALWAYS_ON 0
 
-LOG_MODULE_REGISTER(ldr, SENSORS_LOG_LEVEL);
+LOG_MODULE_REGISTER(ldr, APP_LOG_LEVEL);
 
 // Shared with readers only through imu_snapshot_get().
 static struct ldr_snapshot snapshot;

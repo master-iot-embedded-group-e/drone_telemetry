@@ -12,7 +12,7 @@
 #include "temp_hum.h"
 #include "test_mode_report.h"
 
-LOG_MODULE_REGISTER(main, LOG_LEVEL_INF);
+LOG_MODULE_REGISTER(main, APP_LOG_LEVEL);
 
 K_EVENT_DEFINE(e_inputs);
 

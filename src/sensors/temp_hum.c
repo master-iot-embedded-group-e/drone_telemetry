@@ -6,7 +6,7 @@
 #include <zephyr/logging/log.h>
 #include <zephyr/drivers/sensor.h>
 
-LOG_MODULE_REGISTER(temp_hum, SENSORS_LOG_LEVEL);
+LOG_MODULE_REGISTER(temp_hum, APP_LOG_LEVEL);
 
 static const struct device *const si7021 = DEVICE_DT_GET_ONE(adafruit_si7021);
 
