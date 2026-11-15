@@ -10,6 +10,8 @@
 
 LOG_MODULE_REGISTER(rgb, APP_LOG_LEVEL);
 
+static rgb_t last_rgb;
+
 static const struct gpio_dt_spec red =
     GPIO_DT_SPEC_GET(DT_ALIAS(red), gpios);
 static const struct gpio_dt_spec green =
@@ -85,11 +87,11 @@ static bool rgb_equal(const rgb_t *a, const rgb_t *b)
     return a->red == b->red && a->green == b->green && a->blue == b->blue;
 }
 
-int rgb_set_color(rgb_t *last_rgb, rgb_t color)
+int rgb_set_color(rgb_t color)
 {
     // fsm() runs on every LDR sample (2 s): only touch the GPIOs when the
     // colour actually changes.
-    if (rgb_equal(&color, last_rgb))
+    if (rgb_equal(&color, &last_rgb))
         return 0;
 
     int err = rgb_set(color);
@@ -99,6 +101,6 @@ int rgb_set_color(rgb_t *last_rgb, rgb_t color)
         LOG_ERR("could not set the RGB LED: %d", err);
         return err;
     }
-    *last_rgb = color;
+    last_rgb = color;
     return 0;
 }

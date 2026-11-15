@@ -22,7 +22,7 @@ int blue_off(void);
 /* Drive the three channels at once. Returns the first error, 0 on success. */
 int rgb_set(rgb_t color);
 
-/* Drive the LED only if color differs from *last_rgb, which is updated on success. */
-int rgb_set_color(rgb_t *last_rgb, rgb_t color);
+/* Drive the LED only if color differs from the last colour set. */
+int rgb_set_color(rgb_t color);
 
 #endif /* RGB_H */
