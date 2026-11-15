@@ -7,9 +7,6 @@
 #include "button.h"
 #include "rgb.h"
 #include "imu.h"
-#include "ldr.h"
-#include "gps.h"
-#include "temp_hum.h"
 #include "test_mode_report.h"
 
 LOG_MODULE_REGISTER(main, APP_LOG_LEVEL);
@@ -22,27 +19,6 @@ static void tick_timer_expiry(struct k_timer *timer)
 }
 
 static K_TIMER_DEFINE(tick_timer, tick_timer_expiry, NULL);
-
-static void test_report_print(void)
-{
-	static char buf[TEST_REPORT_MAX_LEN];
-	struct gps_snapshot gps;
-	struct imu_snapshot imu;
-	struct ldr_snapshot ldr;
-	struct temp_hum_snapshot env;
-
-	gps_snapshot_get(&gps);
-	imu_snapshot_get(&imu);
-	ldr_snapshot_get(&ldr);
-	temp_hum_snapshot_get(&env);
-
-	size_t n = test_report_format(buf, sizeof(buf), &gps, &imu, &ldr, &env);
-	if (n >= sizeof(buf))
-	{
-		LOG_WRN("test report truncated: %zu B", n);
-	}
-	printk("%s\n", buf);
-}
 
 int main(void)
 {

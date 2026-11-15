@@ -1,5 +1,6 @@
 #include <zephyr/kernel.h>
 #include <zephyr/logging/log.h>
+#include <zephyr/sys/printk.h>
 #include "interface.h"
 #include "control.h"
 #include "rgb.h"
@@ -11,6 +12,27 @@ LOG_MODULE_REGISTER(control, APP_LOG_LEVEL);
 K_EVENT_DEFINE(e_enable_devices);
 
 const char *state_string[5] = {"RESERVED", "TEST", "NORMAL", "SIMU", "ADVANCED"};
+
+static void test_report_print(void)
+{
+	static char buf[TEST_REPORT_MAX_LEN];
+	struct gps_snapshot gps;
+	struct imu_snapshot imu;
+	struct ldr_snapshot ldr;
+	struct temp_hum_snapshot env;
+
+	gps_snapshot_get(&gps);
+	imu_snapshot_get(&imu);
+	ldr_snapshot_get(&ldr);
+	temp_hum_snapshot_get(&env);
+
+	size_t n = test_report_format(buf, sizeof(buf), &gps, &imu, &ldr, &env);
+	if (n >= sizeof(buf))
+	{
+		LOG_WRN("test report truncated: %zu B", n);
+	}
+	printk("%s\n", buf);
+}
 
 void fsm(Control_t *control)
 {
@@ -38,21 +60,13 @@ void fsm(Control_t *control)
 	case TEST:
 		rgb_set_color((rgb_t){.blue = true});
 		control->loop_period = TEST_REPORT_PERIOD_MS;
+		if (control->event_bits & EV_TICK)
+		{
+			test_report_print();
+		}
 		break;
 	case NORMAL:
 		k_event_post(&e_enable_devices, EV_ADC_ON);
-		if (brightness < 33)
-		{
-			rgb_set_color((rgb_t){.red = true});
-		}
-		else if (brightness <= 66 && brightness >= 33)
-		{
-			rgb_set_color((rgb_t){.red = true, .green = true});
-		}
-		else if (brightness > 66)
-		{
-			rgb_set_color((rgb_t){.green = true});
-		}
 		break;
 
 	case SIMU:

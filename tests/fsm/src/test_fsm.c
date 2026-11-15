@@ -4,12 +4,20 @@
 #include "control.h"
 #include "interface.h"
 #include "rgb.h"
+#include "test_mode_report.h"
 
 // https://docs.zephyrproject.org/latest/develop/test/ztest.html#quick-start-integration-testing
 // https://github.com/meekrosoft/fff
 
 DEFINE_FFF_GLOBALS;
 FAKE_VALUE_FUNC(int, rgb_set_color, rgb_t);
+FAKE_VOID_FUNC(gps_snapshot_get, struct gps_snapshot *);
+FAKE_VOID_FUNC(imu_snapshot_get, struct imu_snapshot *);
+FAKE_VOID_FUNC(ldr_snapshot_get, struct ldr_snapshot *);
+FAKE_VOID_FUNC(temp_hum_snapshot_get, struct temp_hum_snapshot *);
+FAKE_VALUE_FUNC(size_t, test_report_format, char *, size_t, const struct gps_snapshot *,
+                const struct imu_snapshot *, const struct ldr_snapshot *,
+                const struct temp_hum_snapshot *);
 
 
 struct fsm_fixture {
@@ -46,6 +54,11 @@ static void fsm_before(void *f)
 
 
     RESET_FAKE(rgb_set_color);
+    RESET_FAKE(gps_snapshot_get);
+    RESET_FAKE(imu_snapshot_get);
+    RESET_FAKE(ldr_snapshot_get);
+    RESET_FAKE(temp_hum_snapshot_get);
+    RESET_FAKE(test_report_format);
     FFF_RESET_HISTORY();
     k_event_clear(&e_enable_devices, EV_ADC_ON);
 
