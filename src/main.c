@@ -97,6 +97,11 @@ int main(void)
 		if ((ev_bits & EV_TICK) && fsm_state == TEST)
 		{
 			test_report_print();
+			k_timer_start(&tick_timer, K_MSEC(TEST_REPORT_PERIOD_MS), K_MSEC(TEST_REPORT_PERIOD_MS));
+		}
+		if ((ev_bits & EV_TICK) && SIMU == fsm_state) {
+			k_timer_start(&tick_timer, K_MSEC(SIMU_REPORT_PERIOD_MS), K_MSEC(SIMU_REPORT_PERIOD_MS));
+
 		}
 	}
 }

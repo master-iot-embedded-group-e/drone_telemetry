@@ -4,6 +4,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 #include "interface.h"
+#include "rgb.h"
 
 #define FSM_INITIAL_STATE TEST
 
@@ -14,13 +15,6 @@ typedef enum
 	SIMU = 3U,
 	//ADVANCED = 8U // Disabled for now
 } Fsm_t;
-
-typedef struct
-{
-	bool blue;
-	bool red;
-	bool green;
-} rgb_t;
 
 extern const char *state_string[5];
 

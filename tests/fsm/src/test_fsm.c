@@ -9,7 +9,13 @@
 // https://github.com/meekrosoft/fff
 
 DEFINE_FFF_GLOBALS;
-FAKE_VALUE_FUNC(int, rgb_set,  bool, bool, bool);
+FAKE_VALUE_FUNC(int, rgb_set_color, rgb_t *, rgb_t);
+
+static int rgb_set_color_ok(rgb_t *last_rgb, rgb_t color)
+{
+    *last_rgb = color;
+    return 0;
+}
 
 
 struct fsm_fixture {
@@ -46,7 +52,8 @@ static void fsm_before(void *f)
     struct fsm_fixture *fixture = f;
 
 
-    RESET_FAKE(rgb_set);
+    RESET_FAKE(rgb_set_color);
+    rgb_set_color_fake.custom_fake = rgb_set_color_ok;
     FFF_RESET_HISTORY();
     k_event_clear(&e_enable_devices, EV_ADC_ON);
 

@@ -11,32 +11,6 @@ K_EVENT_DEFINE(e_enable_devices);
 
 const char *state_string[5] = {"RESERVED", "TEST", "NORMAL", "SIMU", "ADVANCED"};
 
-static bool rgb_equal(const rgb_t *a, const rgb_t *b)
-{
-	return a->red == b->red && a->green == b->green && a->blue == b->blue;
-}
-
-static void set_rgb_color(rgb_t *last_rgb, bool red, bool green, bool blue)
-{
-	const rgb_t rgb = {.red = red, .green = green, .blue = blue};
-
-	// fsm() runs on every LDR sample (2 s): only touch the GPIOs when the
-	// colour actually changes.
-	if (rgb_equal(&rgb, last_rgb))
-	{
-		return;
-	}
-
-	int err = rgb_set(red, green, blue);
-	if (err < 0)
-	{
-		// last_rgb is kept, so the next fsm() call retries the write.
-		LOG_ERR("could not set the RGB LED: %d", err);
-		return;
-	}
-	*last_rgb = rgb;
-}
-
 void fsm(Fsm_t *state, uint8_t brightness, rgb_t *last_rgb, uint32_t button_event)
 {
 	// State evaluation
@@ -61,27 +35,26 @@ void fsm(Fsm_t *state, uint8_t brightness, rgb_t *last_rgb, uint32_t button_even
 	switch ((uint8_t)*state)
 	{
 	case TEST:
-		set_rgb_color(last_rgb, false, false, true);
+		rgb_set_color(last_rgb, (rgb_t){.blue = true});
 		break;
 	case NORMAL:
 		k_event_post(&e_enable_devices, EV_ADC_ON);
 		if (brightness < 33)
 		{
-			set_rgb_color(last_rgb, true, false, false);
+			rgb_set_color(last_rgb, (rgb_t){.red = true});
 		}
 		else if (brightness <= 66 && brightness >= 33)
 		{
-			set_rgb_color(last_rgb, true, true, false);
+			rgb_set_color(last_rgb, (rgb_t){.red = true, .green = true});
 		}
 		else if (brightness > 66)
 		{
-			set_rgb_color(last_rgb, false, true, false);
+			rgb_set_color(last_rgb, (rgb_t){.green = true});
 		}
 		break;
 
 	case SIMU:
-		set_rgb_color(last_rgb, true, true, true);
-		k_event_clear(&e_enable_devices, EV_ADC_ON);
+		rgb_set_color(last_rgb, (rgb_t){.red = true, .green = true, .blue = true});
 		break;
 
 
