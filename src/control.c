@@ -55,7 +55,7 @@ void fsm(Control_t *control)
 	}
 	control->state = new_state;
 
-	drone(control->drone);
+	drone(&control->drone);
 
 	// Evaluate outputs
 	switch ((uint8_t)control->state)
@@ -70,7 +70,7 @@ void fsm(Control_t *control)
 		break;
 	case NORMAL:
 		rgb_set_color((rgb_t){
-				.green = (control->drone == FLYING),
+				.green = (control->drone == FLYING) || (control->drone == IDLE),
 				.red = (control->drone == PROBLEM) || (control->drone == FLYING),
 				.blue = false});
 		control->loop_period = NORMAL_REPORT_PERIOD_MS;
