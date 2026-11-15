@@ -12,6 +12,7 @@ LOG_MODULE_REGISTER(control, APP_LOG_LEVEL);
 K_EVENT_DEFINE(e_enable_devices);
 
 const char *state_string[5] = {"RESERVED", "TEST", "NORMAL", "SIMU", "ADVANCED"};
+static void drone(Drone_State_t *state);
 
 static void test_report_print(void)
 {
@@ -54,6 +55,8 @@ void fsm(Control_t *control)
 	}
 	control->state = new_state;
 
+	drone(control->drone);
+
 	// Evaluate outputs
 	switch ((uint8_t)control->state)
 	{
@@ -67,8 +70,8 @@ void fsm(Control_t *control)
 		break;
 	case NORMAL:
 		rgb_set_color((rgb_t){
-				.red = (control->drone == PROBLEM),
-				.green = false,
+				.green = (control->drone == FLYING),
+				.red = (control->drone == PROBLEM) || (control->drone == FLYING),
 				.blue = false});
 		control->loop_period = NORMAL_REPORT_PERIOD_MS;
 		if (control->event_bits & EV_TICK)
@@ -89,7 +92,7 @@ void fsm(Control_t *control)
 	}
 }
 
-void drone(Drone_State_t *state)
+static void drone(Drone_State_t *state)
 {
 	// State evaluation
 	Drone_State_t new_state = *state;
