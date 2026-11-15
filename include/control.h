@@ -16,8 +16,13 @@ typedef enum
 	//ADVANCED = 8U // Disabled for now
 } Fsm_t;
 
+typedef struct {
+	Fsm_t *state;
+	uint32_t button_event;
+} Control_t;
+
 extern const char *state_string[5];
 
-void fsm(Fsm_t *state, uint8_t brightness, rgb_t *last_rgb, uint32_t button_event);
+void fsm(Control_t *control);
 
 #endif /* CONTROL_H */
