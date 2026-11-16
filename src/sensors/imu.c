@@ -17,7 +17,7 @@
 #define ATT_METHOD ATT_METHOD_GYRO
 #define BIAS_SAMPLES  100               /* 100 x 20 ms = 2 s at rest */
 
-LOG_MODULE_REGISTER(imu, SENSORS_LOG_LEVEL);
+LOG_MODULE_REGISTER(imu, APP_LOG_LEVEL);
 
 static const struct device *const mpu6050 = DEVICE_DT_GET_ONE(mpu6050);
 

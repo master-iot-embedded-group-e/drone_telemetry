@@ -3,7 +3,7 @@
 #include <zephyr/ztest.h>
 
 #include "nmea_gga.h"
-#include "test_mode_report.h"
+#include "report.h"
 
 #define MAX_FIELDS 20
 

@@ -7,12 +7,8 @@
 #include "button.h"
 #include "rgb.h"
 #include "imu.h"
-#include "ldr.h"
-#include "gps.h"
-#include "temp_hum.h"
-#include "test_mode_report.h"
 
-LOG_MODULE_REGISTER(main, LOG_LEVEL_INF);
+LOG_MODULE_REGISTER(main, APP_LOG_LEVEL);
 
 K_EVENT_DEFINE(e_inputs);
 
@@ -23,27 +19,6 @@ static void tick_timer_expiry(struct k_timer *timer)
 
 static K_TIMER_DEFINE(tick_timer, tick_timer_expiry, NULL);
 
-static void test_report_print(void)
-{
-	static char buf[TEST_REPORT_MAX_LEN];
-	struct gps_snapshot gps;
-	struct imu_snapshot imu;
-	struct ldr_snapshot ldr;
-	struct temp_hum_snapshot env;
-
-	gps_snapshot_get(&gps);
-	imu_snapshot_get(&imu);
-	ldr_snapshot_get(&ldr);
-	temp_hum_snapshot_get(&env);
-
-	size_t n = test_report_format(buf, sizeof(buf), &gps, &imu, &ldr, &env);
-	if (n >= sizeof(buf))
-	{
-		LOG_WRN("test report truncated: %zu B", n);
-	}
-	printk("%s\n", buf);
-}
-
 int main(void)
 {
 	printk("  Embedded Platforms and Communications for IoT\n \
@@ -53,11 +28,13 @@ int main(void)
               Authors:\n \
                 - Omar Pineiro\n \
                 - Carlos Egea\n\n");
-	struct ldr_snapshot ldr;
-	Fsm_t fsm_state = FSM_INITIAL_STATE;
-	// The LEDs are configured GPIO_OUTPUT_INACTIVE, so they start off.
-	rgb_t last_rgb = {0};
-	uint32_t ev_bits = 0;
+	Control_t control = {
+		.state = FSM_INITIAL_STATE,
+		.drone = IDLE,
+		.event_bits = 0,
+		.loop_period = TEST_REPORT_PERIOD_MS
+	};
+	uint32_t loop_period = control.loop_period;
 
 	int err_button = button_init();
 	if (err_button < 0)
@@ -83,20 +60,20 @@ int main(void)
 	k_event_post(&e_enable_devices, EV_ADC_ON);
 
 	LOG_INF("control init");
-	LOG_INF("fsm: %s", state_string[fsm_state]);
-	ldr_snapshot_get(&ldr);
-	fsm(&fsm_state, ldr.brightness, &last_rgb, 0);
-	k_timer_start(&tick_timer, K_MSEC(TEST_REPORT_PERIOD_MS), K_MSEC(TEST_REPORT_PERIOD_MS));
+	fsm(&control);
+	k_timer_start(&tick_timer, K_MSEC(control.loop_period), K_MSEC(control.loop_period));
 
 	while (1)
 	{
 		// This is where the thread actually stops until new events
-		ev_bits = k_event_wait_safe(&e_inputs, EV_BUTTON | EV_TICK, false, K_FOREVER);
-		ldr_snapshot_get(&ldr);
-		fsm(&fsm_state, ldr.brightness, &last_rgb, ev_bits & EV_BUTTON);
-		if ((ev_bits & EV_TICK) && fsm_state == TEST)
-		{
-			test_report_print();
+		control.event_bits = k_event_wait_safe(&e_inputs, EV_BUTTON | EV_TICK, false, K_FOREVER);
+		if (control.event_bits){
+			fsm(&control);
+		}
+
+		if (loop_period != control.loop_period) {
+			k_timer_start(&tick_timer, K_MSEC(control.loop_period), K_MSEC(control.loop_period));
+			loop_period = control.loop_period;
 		}
 	}
 }

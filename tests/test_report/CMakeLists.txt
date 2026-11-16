@@ -5,7 +5,7 @@ project(test_report)
 target_sources(app PRIVATE
   src/test_test_report.c
   src/test_nmea_gga.c
-  ../../src/utils/test_mode_report.c
+  ../../src/utils/report.c
   ../../src/utils/nmea_gga.c
 )
 target_include_directories(app PRIVATE ../../include/)

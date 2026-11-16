@@ -5,7 +5,7 @@
 
 #define DEBOUNCE_DELAY_MS 60
 
-LOG_MODULE_REGISTER(button, LOG_LEVEL_INF);
+LOG_MODULE_REGISTER(button, APP_LOG_LEVEL);
 
 static const struct gpio_dt_spec button = GPIO_DT_SPEC_GET(DT_ALIAS(sw1), gpios);
 static struct gpio_callback callback;

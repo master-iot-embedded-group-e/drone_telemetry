@@ -1,53 +1,92 @@
 #include <zephyr/kernel.h>
+#include <zephyr/device.h>
+#include <zephyr/drivers/uart.h>
 #include <zephyr/logging/log.h>
+#include <zephyr/sys/printk.h>
 #include "interface.h"
 #include "control.h"
 #include "rgb.h"
 #include "button.h"
+#include "report.h"
 
-LOG_MODULE_REGISTER(control, LOG_LEVEL_INF);
+LOG_MODULE_REGISTER(control, APP_LOG_LEVEL);
 
 K_EVENT_DEFINE(e_enable_devices);
 
+static const struct device *const console = DEVICE_DT_GET(DT_CHOSEN(zephyr_console));
+
 const char *state_string[5] = {"RESERVED", "TEST", "NORMAL", "SIMU", "ADVANCED"};
+static void drone(Drone_State_t *state);
 
-static bool rgb_equal(const rgb_t *a, const rgb_t *b)
+static void test_report_print(void)
 {
-	return a->red == b->red && a->green == b->green && a->blue == b->blue;
+	static char buf[TEST_REPORT_MAX_LEN];
+	struct gps_snapshot gps;
+	struct imu_snapshot imu;
+	struct ldr_snapshot ldr;
+	struct temp_hum_snapshot env;
+
+	gps_snapshot_get(&gps);
+	imu_snapshot_get(&imu);
+	ldr_snapshot_get(&ldr);
+	temp_hum_snapshot_get(&env);
+
+	size_t n = test_report_format(buf, sizeof(buf), &gps, &imu, &ldr, &env);
+	if (n >= sizeof(buf))
+	{
+		LOG_WRN("test report truncated: %zu B", n);
+	}
+	printk("%s\n", buf);
 }
 
-static void set_rgb_color(rgb_t *last_rgb, bool red, bool green, bool blue)
+static void simu_report_print(Drone_State_t drone)
 {
-	const rgb_t rgb = {.red = red, .green = green, .blue = blue};
+	static char buf[SIMU_FRAME_BUF_LEN];
+	static uint16_t seq;
+	struct gps_snapshot gps;
+	struct imu_snapshot imu;
+	struct ldr_snapshot ldr;
+	struct temp_hum_snapshot env;
 
-	// fsm() runs on every LDR sample (2 s): only touch the GPIOs when the
-	// colour actually changes.
-	if (rgb_equal(&rgb, last_rgb))
+	gps_snapshot_get(&gps);
+	imu_snapshot_get(&imu);
+	ldr_snapshot_get(&ldr);
+	temp_hum_snapshot_get(&env);
+
+	const struct simu_meta meta = {
+		.seq = seq++,
+		.tms = (uint32_t)k_uptime_get(),
+		.drone = drone,
+		.flags = SIMU_FLAG_INERTIAL_ONLY | SIMU_FLAG_YAW_UNRELIABLE,
+	};
+
+	size_t n = simu_report_format(buf, sizeof(buf), &meta, &gps, &imu, &ldr, &env);
+	if (n >= sizeof(buf))
+	{
+		LOG_WRN("simu frame truncated: %zu B", n);
+		return;
+	}
+	if (!device_is_ready(console))
 	{
 		return;
 	}
-
-	int err = rgb_set(red, green, blue);
-	if (err < 0)
+	for (size_t i = 0; i < n; i++)
 	{
-		// last_rgb is kept, so the next fsm() call retries the write.
-		LOG_ERR("could not set the RGB LED: %d", err);
-		return;
+		uart_poll_out(console, buf[i]);
 	}
-	*last_rgb = rgb;
 }
 
-void fsm(Fsm_t *state, uint8_t brightness, rgb_t *last_rgb, uint32_t button_event)
+void fsm(Control_t *control)
 {
 	// State evaluation
-	Fsm_t new_state = *state;
-	if (button_event == EV_BUTTON) {
-		new_state = (*state + 1) & 0x03;
+	Fsm_t new_state = control->state;
+	if (control->event_bits & EV_BUTTON) {
+		new_state = (control->state + 1) & 0x03;
 		if (new_state == 0) new_state = FSM_INITIAL_STATE;
 	}
 
 	// Evaluate and store new state
-	if (*state != new_state)
+	if (control->state != new_state)
 	{
 		LOG_INF("fsm: %s", state_string[new_state]);
 		if (new_state == TEST)
@@ -55,33 +94,74 @@ void fsm(Fsm_t *state, uint8_t brightness, rgb_t *last_rgb, uint32_t button_even
 			LOG_INF("System TEST");
 		}
 	}
+	control->state = new_state;
+
+	drone(&control->drone);
+
+	// Evaluate outputs
+	switch ((uint8_t)control->state)
+	{
+	case TEST:
+		rgb_set_color((rgb_t){.blue = true});
+		control->loop_period = TEST_REPORT_PERIOD_MS;
+		if (control->event_bits & EV_TICK)
+		{
+			test_report_print();
+		}
+		break;
+	case NORMAL:
+		rgb_set_color((rgb_t){
+				.green = (control->drone == FLYING) || (control->drone == IDLE),
+				.red = (control->drone == PROBLEM) || (control->drone == FLYING),
+				.blue = false});
+		control->loop_period = NORMAL_REPORT_PERIOD_MS;
+		if (control->event_bits & EV_TICK)
+		{
+			test_report_print();
+		}
+		break;
+
+	case SIMU:
+		control->loop_period = SIMU_REPORT_PERIOD_MS;
+		rgb_set_color((rgb_t){.red = true, .green = true, .blue = true});
+		if (control->event_bits & EV_TICK)
+		{
+			simu_report_print(control->drone);
+		}
+		break;
+
+
+	default:
+		LOG_WRN("Unexpected state: %d", (uint8_t)control->state);
+		break;
+	}
+}
+
+static void drone(Drone_State_t *state)
+{
+	// State evaluation
+	Drone_State_t new_state = *state;
+/* TODO: aqui hay que incluir las comprobaciones de fallo, o vuelo para cambiar de estado
+	if (control->event_bits & EV_BUTTON) {
+		new_state = (control->state + 1) & 0x03;
+		if (new_state == 0) new_state = FSM_INITIAL_STATE;
+	}
+*/
+	// Evaluate and store new state
+	if (*state != new_state)
+	{
+	}
 	*state = new_state;
 
 	// Evaluate outputs
 	switch ((uint8_t)*state)
 	{
-	case TEST:
-		set_rgb_color(last_rgb, false, false, true);
+	case IDLE:
 		break;
-	case NORMAL:
-		k_event_post(&e_enable_devices, EV_ADC_ON);
-		if (brightness < 33)
-		{
-			set_rgb_color(last_rgb, true, false, false);
-		}
-		else if (brightness <= 66 && brightness >= 33)
-		{
-			set_rgb_color(last_rgb, true, true, false);
-		}
-		else if (brightness > 66)
-		{
-			set_rgb_color(last_rgb, false, true, false);
-		}
+	case FLYING:
 		break;
 
-	case SIMU:
-		set_rgb_color(last_rgb, true, true, true);
-		k_event_clear(&e_enable_devices, EV_ADC_ON);
+	case PROBLEM:
 		break;
 
 

@@ -4,8 +4,13 @@
 #include <stdbool.h>
 #include <stdint.h>
 #include "interface.h"
+#include "rgb.h"
 
 #define FSM_INITIAL_STATE TEST
+
+#define NORMAL_REPORT_PERIOD_MS 5000
+#define TEST_REPORT_PERIOD_MS 2000
+#define SIMU_REPORT_PERIOD_MS 100
 
 typedef enum
 {
@@ -15,15 +20,22 @@ typedef enum
 	//ADVANCED = 8U // Disabled for now
 } Fsm_t;
 
-typedef struct
+typedef enum
 {
-	bool blue;
-	bool red;
-	bool green;
-} rgb_t;
+	IDLE = 1U,
+	FLYING = 2U,
+	PROBLEM = 3U,
+} Drone_State_t;
+
+typedef struct {
+	Fsm_t state;
+	Drone_State_t drone;
+	uint32_t event_bits;
+	uint32_t loop_period;
+} Control_t;
 
 extern const char *state_string[5];
 
-void fsm(Fsm_t *state, uint8_t brightness, rgb_t *last_rgb, uint32_t button_event);
+void fsm(Control_t *control);
 
 #endif /* CONTROL_H */

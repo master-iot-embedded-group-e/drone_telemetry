@@ -1,7 +1,7 @@
 #include <string.h>
 #include <zephyr/ztest.h>
 
-#include "test_mode_report.h"
+#include "report.h"
 
 static const struct gps_snapshot gps_spec = {
 	.valid = true,

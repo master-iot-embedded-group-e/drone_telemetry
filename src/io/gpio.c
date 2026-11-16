@@ -1,6 +1,7 @@
 // Primero el propio header: así el compilador comprueba que las definiciones
 // de este fichero coinciden con las declaraciones públicas.
 #include "gpio.h"
+#include "interface.h"
 
 #include <zephyr/kernel.h>
 #include <zephyr/device.h>
@@ -9,7 +10,7 @@
 #include <errno.h>
 #include <zephyr/drivers/gpio.h>
 
-LOG_MODULE_REGISTER(gpio, LOG_LEVEL_INF);
+LOG_MODULE_REGISTER(gpio, APP_LOG_LEVEL);
 
 static int gpio_init(const struct gpio_dt_spec *gpio, gpio_flags_t flags)
 {

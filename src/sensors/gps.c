@@ -14,7 +14,7 @@
 #define INITIAL_UPDATE_RATE UR_1Hz
 #define MAX_FIELDS 20
 
-LOG_MODULE_REGISTER(gps, SENSORS_LOG_LEVEL);
+LOG_MODULE_REGISTER(gps, APP_LOG_LEVEL);
 
 static struct gps_snapshot snapshot;
 static K_MUTEX_DEFINE(snapshot_lock);

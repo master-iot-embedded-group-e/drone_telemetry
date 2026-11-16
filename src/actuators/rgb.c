@@ -4,7 +4,13 @@
 
 #include <zephyr/kernel.h>
 #include <zephyr/drivers/gpio.h>
+#include <zephyr/logging/log.h>
 #include "gpio.h"
+#include "interface.h"
+
+LOG_MODULE_REGISTER(rgb, APP_LOG_LEVEL);
+
+static rgb_t last_rgb;
 
 static const struct gpio_dt_spec red =
     GPIO_DT_SPEC_GET(DT_ALIAS(red), gpios);
@@ -61,17 +67,40 @@ int blue_off(void)
     return gpio_power_off(&blue);
 }
 
-int rgb_set(bool red, bool green, bool blue)
+int rgb_set(rgb_t color)
 {
     // A GPIO write is a register access (microseconds, never blocks), so the
     // caller can drive the LED directly instead of handing it to a thread.
-    int ret = red ? red_on() : red_off();
+    int ret = color.red ? red_on() : red_off();
     if (ret < 0)
         return ret;
 
-    ret = green ? green_on() : green_off();
+    ret = color.green ? green_on() : green_off();
     if (ret < 0)
         return ret;
 
-    return blue ? blue_on() : blue_off();
+    return color.blue ? blue_on() : blue_off();
+}
+
+static bool rgb_equal(const rgb_t *a, const rgb_t *b)
+{
+    return a->red == b->red && a->green == b->green && a->blue == b->blue;
+}
+
+int rgb_set_color(rgb_t color)
+{
+    // fsm() runs on every LDR sample (2 s): only touch the GPIOs when the
+    // colour actually changes.
+    if (rgb_equal(&color, &last_rgb))
+        return 0;
+
+    int err = rgb_set(color);
+    if (err < 0)
+    {
+        // last_rgb is kept, so the next fsm() call retries the write.
+        LOG_ERR("could not set the RGB LED: %d", err);
+        return err;
+    }
+    last_rgb = color;
+    return 0;
 }
