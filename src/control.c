@@ -1,4 +1,6 @@
 #include <zephyr/kernel.h>
+#include <zephyr/device.h>
+#include <zephyr/drivers/uart.h>
 #include <zephyr/logging/log.h>
 #include <zephyr/sys/printk.h>
 #include "interface.h"
@@ -10,6 +12,8 @@
 LOG_MODULE_REGISTER(control, APP_LOG_LEVEL);
 
 K_EVENT_DEFINE(e_enable_devices);
+
+static const struct device *const console = DEVICE_DT_GET(DT_CHOSEN(zephyr_console));
 
 const char *state_string[5] = {"RESERVED", "TEST", "NORMAL", "SIMU", "ADVANCED"};
 static void drone(Drone_State_t *state);
@@ -33,6 +37,43 @@ static void test_report_print(void)
 		LOG_WRN("test report truncated: %zu B", n);
 	}
 	printk("%s\n", buf);
+}
+
+static void simu_report_print(Drone_State_t drone)
+{
+	static char buf[SIMU_FRAME_BUF_LEN];
+	static uint16_t seq;
+	struct gps_snapshot gps;
+	struct imu_snapshot imu;
+	struct ldr_snapshot ldr;
+	struct temp_hum_snapshot env;
+
+	gps_snapshot_get(&gps);
+	imu_snapshot_get(&imu);
+	ldr_snapshot_get(&ldr);
+	temp_hum_snapshot_get(&env);
+
+	const struct simu_meta meta = {
+		.seq = seq++,
+		.tms = (uint32_t)k_uptime_get(),
+		.drone = drone,
+		.flags = SIMU_FLAG_INERTIAL_ONLY | SIMU_FLAG_YAW_UNRELIABLE,
+	};
+
+	size_t n = simu_report_format(buf, sizeof(buf), &meta, &gps, &imu, &ldr, &env);
+	if (n >= sizeof(buf))
+	{
+		LOG_WRN("simu frame truncated: %zu B", n);
+		return;
+	}
+	if (!device_is_ready(console))
+	{
+		return;
+	}
+	for (size_t i = 0; i < n; i++)
+	{
+		uart_poll_out(console, buf[i]);
+	}
 }
 
 void fsm(Control_t *control)
@@ -83,6 +124,10 @@ void fsm(Control_t *control)
 	case SIMU:
 		control->loop_period = SIMU_REPORT_PERIOD_MS;
 		rgb_set_color((rgb_t){.red = true, .green = true, .blue = true});
+		if (control->event_bits & EV_TICK)
+		{
+			simu_report_print(control->drone);
+		}
 		break;
 
 
