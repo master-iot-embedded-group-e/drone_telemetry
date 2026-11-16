@@ -6,6 +6,6 @@
 #include "gps.h"
 
 int nmea_split(char *sentence, const char **argv, size_t max);
-int nmea_gga_parse(const char **argv, uint16_t argc, struct gps_snapshot *out);
+int nmea_gga_parse(const char **argv, uint8_t argc, struct gps_snapshot *out);
 
 #endif /* NMEA_GGA_H */

@@ -9,10 +9,10 @@ LOG_MODULE_REGISTER(button, APP_LOG_LEVEL);
 
 static const struct gpio_dt_spec button = GPIO_DT_SPEC_GET(DT_ALIAS(sw1), gpios);
 static struct gpio_callback callback;
-static struct k_work_delayable debounce_work;
+static struct k_work_delayable button_work;
 static bool pressed;
 
-static void debounce_handler(struct k_work *work)
+static void button_handler(struct k_work *work)
 {
     ARG_UNUSED(work);
     int value = gpio_get_value(&button);
@@ -35,12 +35,12 @@ static void button_changed(
     ARG_UNUSED(dev);
     ARG_UNUSED(cb);
     ARG_UNUSED(pins);
-    k_work_reschedule(&debounce_work, K_MSEC(DEBOUNCE_DELAY_MS));
+    k_work_reschedule(&button_work, K_NO_WAIT);
 }
 
 int button_init(void)
 {
-    k_work_init_delayable(&debounce_work, debounce_handler);
+    k_work_init_delayable(&button_work, button_handler);
     return gpio_input_init(&button, &callback, button_changed);
 }
 

@@ -26,7 +26,7 @@ static int split_and_parse(const char *nmea, struct gps_snapshot *out)
 	int argc = split(nmea);
 
 	zassert_true(argc > 0, "nmea_split failed: %d", argc);
-	return nmea_gga_parse(argv, (uint16_t)argc, out);
+	return nmea_gga_parse(argv, (uint8_t)argc, out);
 }
 
 static const char *gps_line(const struct gps_snapshot *gps, char *buf, size_t len)
