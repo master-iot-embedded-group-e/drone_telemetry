@@ -1,6 +1,8 @@
 #include "report.h"
 
+#include <math.h>
 #include <stdarg.h>
+#include <stdint.h>
 #include <stdio.h>
 
 static size_t append(char *buf, size_t len, size_t pos, const char *fmt, ...)
@@ -105,4 +107,132 @@ size_t test_report_format(
 	pos = append(buf, len, pos, "STATUS: n/a\n");
 
 	return pos;
+}
+
+static double clampd(float v, double lo, double hi)
+{
+	double d = (double)v;
+
+	if (isnan(d))
+	{
+		return 0.0;
+	}
+	if (d < lo)
+	{
+		return lo;
+	}
+	if (d > hi)
+	{
+		return hi;
+	}
+	return d;
+}
+
+static int32_t clamp_udeg(int32_t udeg, int32_t max)
+{
+	if (udeg < -max)
+	{
+		return -max;
+	}
+	if (udeg > max)
+	{
+		return max;
+	}
+	return udeg;
+}
+
+static const char *simu_state(Drone_State_t drone)
+{
+	switch (drone)
+	{
+	case IDLE:
+		return "IDLE____";
+	case FLYING:
+		return "FLYING__";
+	default:
+		return "PROBLEM_";
+	}
+}
+
+static uint16_t simu_flags(
+	uint16_t flags,
+	const struct gps_snapshot *gps,
+	const struct imu_snapshot *imu,
+	const struct ldr_snapshot *ldr,
+	const struct temp_hum_snapshot *env)
+{
+	if (!imu->valid)
+	{
+		flags |= SIMU_FLAG_IMU_INVALID;
+	}
+	if (!gps->valid || gps->fix == 0)
+	{
+		flags |= SIMU_FLAG_GPS_INVALID;
+	}
+	if (!ldr->valid)
+	{
+		flags |= SIMU_FLAG_LDR_INVALID;
+	}
+	if (!env->valid)
+	{
+		flags |= SIMU_FLAG_ENV_INVALID;
+	}
+	return flags & SIMU_FLAGS_DEFINED;
+}
+
+size_t simu_report_format(
+	char *buf,
+	size_t len,
+	const struct simu_meta *meta,
+	const struct gps_snapshot *gps,
+	const struct imu_snapshot *imu,
+	const struct ldr_snapshot *ldr,
+	const struct temp_hum_snapshot *env)
+{
+	const bool fix = gps->valid && gps->fix != 0;
+	size_t pos = 0;
+
+	pos = append(buf, len, pos, "$SIMU1,%05u,%010u,%u,%02u,", (unsigned int)meta->seq,
+		     (unsigned int)meta->tms, fix ? 1U : 0U,
+		     fix ? (unsigned int)MIN(gps->sats, 99U) : 0U);
+
+	pos = append_udeg(buf, len, pos, clamp_udeg(gps->lat_udeg, 90000000), 2);
+	pos = append(buf, len, pos, ",");
+	pos = append_udeg(buf, len, pos, clamp_udeg(gps->lon_udeg, 180000000), 3);
+	pos = append(buf, len, pos, ",%+08.1f,", clampd(gps->alt_m, -99999.9, 99999.9));
+
+	pos = append(buf, len, pos, "%+08.2f,%+08.2f,%+08.2f,",
+		     clampd(meta->x, -9999.99, 9999.99), clampd(meta->y, -9999.99, 9999.99),
+		     clampd(meta->z, -9999.99, 9999.99));
+	pos = append(buf, len, pos, "%+07.2f,%+07.2f,%+07.2f,",
+		     clampd(meta->vx, -999.99, 999.99), clampd(meta->vy, -999.99, 999.99),
+		     clampd(meta->vz, -999.99, 999.99));
+
+	pos = append(buf, len, pos, "%+07.2f,%+07.2f,%+07.2f,",
+		     clampd(imu->att_deg.roll, -999.99, 999.99),
+		     clampd(imu->att_deg.pitch, -999.99, 999.99),
+		     clampd(imu->att_deg.yaw, -999.99, 999.99));
+	pos = append(buf, len, pos, "%+07.2f,%+07.2f,%+07.2f,",
+		     clampd(imu->accel_ms2.x, -999.99, 999.99),
+		     clampd(imu->accel_ms2.y, -999.99, 999.99),
+		     clampd(imu->accel_ms2.z, -999.99, 999.99));
+	pos = append(buf, len, pos, "%+07.1f,%+07.1f,%+07.1f,",
+		     clampd(imu->gyro_dps.x, -9999.9, 9999.9),
+		     clampd(imu->gyro_dps.y, -9999.9, 9999.9),
+		     clampd(imu->gyro_dps.z, -9999.9, 9999.9));
+
+	pos = append(buf, len, pos, "%05.1f,%+06.1f,%05.1f,",
+		     clampd((float)ldr->percentage, 0.0, 100.0), clampd(env->temp_c, -999.9, 999.9),
+		     clampd(env->hum_pct, 0.0, 100.0));
+
+	pos = append(buf, len, pos, "%s,%04X", simu_state(meta->drone),
+		     (unsigned int)simu_flags(meta->flags, gps, imu, ldr, env));
+
+	uint8_t cs = 0;
+	for (size_t i = 1; i < pos && i < len; i++)
+	{
+		cs ^= (uint8_t)buf[i];
+	}
+
+	return append(buf, len, pos, "*%02X\r\n", (unsigned int)cs);
 }
