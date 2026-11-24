@@ -222,6 +222,26 @@ python3 ../bootloader/mcuboot/scripts/imgtool.py keygen -t ecdsa-p256 -k ../root
 ### Version
 Follow `https://docs.zephyrproject.org/4.4.2/build/version/index.html#version-file`
 
+### Command to erase memory
+```bash
+openocd -s "$OPENOCD_DEFAULT_PATH" \
+    -f ../zephyr/boards/st/nucleo_wl55jc/support/openocd.cfg \
+    -c "reset_config srst_only srst_nogate connect_assert_srst" \
+    -c init -c "reset halt" -c "stm32l4x mass_erase 0" -c shutdown
+```
+
+### Command to flash the bootloader
+```bash
+west flash -d build --domain mcuboot -r openocd \
+    --cmd-pre-init "reset_config srst_only srst_nogate connect_assert_srst"
+```
+
+### Command to flash the signed image
+```bash
+west flash -d build --domain drone_telemetry -r openocd \
+    --cmd-pre-init "reset_config srst_only srst_nogate connect_assert_srst"
+```
+
 ## References
 
 All Zephyr links point to the version this project is built with, **v4.4.2**.
