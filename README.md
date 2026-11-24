@@ -163,6 +163,57 @@ Button B2 is integrated in the board and in the devicetree it is the `sw1` alias
 
 Tested by hand on the NUCLEO-WL55JC board:
 
+## Bootloader + signed binary
+
+Zephyr includes tools to configure the bootloader and also allows the bootloader to only accept signed images.
+
+### Enable MCUboot
+
+Add `SB_CONFIG_BOOTLOADER_MCUBOOT=y` to `sysbuild.conf` so that the included tool `sysbuild` is added when calling `west build` 
+
+### Declare the flash partitions
+
+Our board already defines the flash partitions in the `zephyr/boards/st/nucleo_wl55jc/nucleo_wl55jc.dts` device tree and that is the ones we are using for this project:
+
+```
+&flash0 {
+	partitions {
+		compatible = "fixed-partitions";
+		#address-cells = <1>;
+		#size-cells = <1>;
+
+		boot_partition: partition@0 {
+			label = "mcuboot";
+			reg = <0x00000000 DT_SIZE_K(48)>;
+			read-only;
+		};
+
+		slot0_partition: partition@c000 {
+			label = "image-0";
+			reg = <0x0000c000 DT_SIZE_K(98)>;
+		};
+
+		slot1_partition: partition@24800 {
+			label = "image-1";
+			reg = <0x00024800 DT_SIZE_K(100)>;
+		};
+
+		storage_partition: partition@3d800 {
+			label = "storage";
+			reg = <0x0003d800 DT_SIZE_K(10)>;
+		};
+	};
+};
+```
+
+### Upgrade mode
+The recommended upgrade mode is `swap-using-offset` and as it is de default we do not need to change anything.
+
+### What to flash
+Once the image is built, the file to flash is `merged.hex` that contains the bootloader + signed application
+
+
+
 ## References
 
 All Zephyr links point to the version this project is built with, **v4.4.2**.
