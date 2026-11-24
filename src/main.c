@@ -84,6 +84,8 @@ int main(void)
 			loop_period = control.loop_period;
 		}
 
+		// Verify that we have a version that can be updated 
+		// This is the only verification for confirm the binary.
 		if (!img_is_confirmed ) {
 			if (device_is_ready(uart_mcumgr_dev)) {
 				img_is_confirmed = 0 == boot_write_img_confirmed();
