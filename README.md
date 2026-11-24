@@ -67,20 +67,19 @@ It describes a **common-cathode** RGB LED.
 
 ```sh
 # Common-cathode RGB LED (default)
-west build -p auto -b nucleo_wl55jc . -d build -- \
-    -DBOARD_FLASH_RUNNER=openocd -DBOARD_DEBUG_RUNNER=openocd
+west build --sysbuild -p auto -b nucleo_wl55jc . -d build
 
 # Common-anode RGB LED: add the extra overlay
-west build -p auto -b nucleo_wl55jc . -d build -- \
-    -DBOARD_FLASH_RUNNER=openocd -DBOARD_DEBUG_RUNNER=openocd \
+west build --sysbuild -p auto -b nucleo_wl55jc . -d build -- \
     -DEXTRA_DTC_OVERLAY_FILE=boards/common_anode.overlay
 
 # Flash
-west flash -d build --cmd-pre-init "reset_config srst_only srst_nogate connect_assert_srst"
+west flash -d build -r openocd --cmd-pre-init "reset_config srst_only srst_nogate connect_assert_srst"
 ```
 
-- `-DBOARD_FLASH_RUNNER=openocd`: the board's `board.cmake` selects `stm32cubeprogrammer` as the
-  default flash runner. We use OpenOCD instead.
+- `-r openocd`: the board's `board.cmake` selects `stm32cubeprogrammer` as the
+  default flash runner. We use OpenOCD instead. With sysbuild, `-DBOARD_FLASH_RUNNER=openocd` at
+  build time does not reach the images, so the runner is chosen when flashing.
 - `connect_assert_srst`: OpenOCD connects while holding the MCU in reset. With `CONFIG_PM=y` the
   firmware enters Stop mode as soon as every thread is blocked, and in Stop the debug port stops
   answering (Zephyr leaves `DBG_STOP` disabled unless `CONFIG_STM32_ENABLE_DEBUG_SLEEP_STOP=y`).
@@ -162,6 +161,87 @@ Button B2 is integrated in the board and in the devicetree it is the `sw1` alias
 ## Testing
 
 Tested by hand on the NUCLEO-WL55JC board:
+
+## Bootloader + signed binary
+
+Zephyr includes tools to configure the bootloader and also allows the bootloader to only accept signed images.
+
+### Enable MCUboot
+
+`SB_CONFIG_BOOTLOADER_MCUBOOT=y` in `sysbuild.conf` makes sysbuild build MCUboot as a second image next to the application. `sysbuild.conf` is only read when building with `west build --sysbuild` (see [Build and flash](#build-and-flash)).
+
+### Declare the flash partitions
+
+Our board already defines the flash partitions in the `zephyr/boards/st/nucleo_wl55jc/nucleo_wl55jc.dts` device tree, and those are the ones we use in this project:
+
+```
+&flash0 {
+	partitions {
+		compatible = "fixed-partitions";
+		#address-cells = <1>;
+		#size-cells = <1>;
+
+		boot_partition: partition@0 {
+			label = "mcuboot";
+			reg = <0x00000000 DT_SIZE_K(48)>;
+			read-only;
+		};
+
+		slot0_partition: partition@c000 {
+			label = "image-0";
+			reg = <0x0000c000 DT_SIZE_K(98)>;
+		};
+
+		slot1_partition: partition@24800 {
+			label = "image-1";
+			reg = <0x00024800 DT_SIZE_K(100)>;
+		};
+
+		storage_partition: partition@3d800 {
+			label = "storage";
+			reg = <0x0003d800 DT_SIZE_K(10)>;
+		};
+	};
+};
+```
+
+### Upgrade mode
+The upgrade mode is `swap-using-offset`. It is the sysbuild default, so we do not need to change anything.
+
+### What to flash
+The build produces two images, flashed in the order of `flash_order` in `build/domains.yaml`: the bootloader
+(`build/mcuboot/zephyr/zephyr.hex`) and then the signed application (`build/drone_telemetry/zephyr/zephyr.signed.hex`).
+`west flash` writes both; the commands below write them one at a time.
+
+### Generate key for sysbuild
+The key needs to be assigned in `sysbuild.conf` in `SB_CONFIG_BOOT_SIGNATURE_KEY_FILE`. How to:
+
+```bash
+python3 ../bootloader/mcuboot/scripts/imgtool.py keygen -t ecdsa-p256 -k ../root-ec-p256.pem
+```
+
+### Version
+Follow [Application version management, VERSION file](https://docs.zephyrproject.org/4.4.2/build/version/index.html#version-file)
+
+### Command to erase memory
+```bash
+openocd -s "$OPENOCD_DEFAULT_PATH" \
+    -f ../zephyr/boards/st/nucleo_wl55jc/support/openocd.cfg \
+    -c "reset_config srst_only srst_nogate connect_assert_srst" \
+    -c init -c "reset halt" -c "stm32l4x mass_erase 0" -c shutdown
+```
+
+### Command to flash the bootloader
+```bash
+west flash -d build --domain mcuboot -r openocd \
+    --cmd-pre-init "reset_config srst_only srst_nogate connect_assert_srst"
+```
+
+### Command to flash the signed image
+```bash
+west flash -d build --domain drone_telemetry -r openocd \
+    --cmd-pre-init "reset_config srst_only srst_nogate connect_assert_srst"
+```
 
 ## References
 
