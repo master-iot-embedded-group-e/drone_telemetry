@@ -67,20 +67,19 @@ It describes a **common-cathode** RGB LED.
 
 ```sh
 # Common-cathode RGB LED (default)
-west build -p auto -b nucleo_wl55jc . -d build -- \
-    -DBOARD_FLASH_RUNNER=openocd -DBOARD_DEBUG_RUNNER=openocd
+west build --sysbuild -p auto -b nucleo_wl55jc . -d build
 
 # Common-anode RGB LED: add the extra overlay
-west build -p auto -b nucleo_wl55jc . -d build -- \
-    -DBOARD_FLASH_RUNNER=openocd -DBOARD_DEBUG_RUNNER=openocd \
+west build --sysbuild -p auto -b nucleo_wl55jc . -d build -- \
     -DEXTRA_DTC_OVERLAY_FILE=boards/common_anode.overlay
 
 # Flash
-west flash -d build --cmd-pre-init "reset_config srst_only srst_nogate connect_assert_srst"
+west flash -d build -r openocd --cmd-pre-init "reset_config srst_only srst_nogate connect_assert_srst"
 ```
 
-- `-DBOARD_FLASH_RUNNER=openocd`: the board's `board.cmake` selects `stm32cubeprogrammer` as the
-  default flash runner. We use OpenOCD instead.
+- `-r openocd`: the board's `board.cmake` selects `stm32cubeprogrammer` as the
+  default flash runner. We use OpenOCD instead. With sysbuild, `-DBOARD_FLASH_RUNNER=openocd` at
+  build time does not reach the images, so the runner is chosen when flashing.
 - `connect_assert_srst`: OpenOCD connects while holding the MCU in reset. With `CONFIG_PM=y` the
   firmware enters Stop mode as soon as every thread is blocked, and in Stop the debug port stops
   answering (Zephyr leaves `DBG_STOP` disabled unless `CONFIG_STM32_ENABLE_DEBUG_SLEEP_STOP=y`).
@@ -169,11 +168,11 @@ Zephyr includes tools to configure the bootloader and also allows the bootloader
 
 ### Enable MCUboot
 
-Add `SB_CONFIG_BOOTLOADER_MCUBOOT=y` to `sysbuild.conf` so that the included tool `sysbuild` is added when calling `west build -b <board> --sysbuild -- -DSB_CONFIG_BOOTLOADER_MCUBOOT=y` 
+`SB_CONFIG_BOOTLOADER_MCUBOOT=y` in `sysbuild.conf` makes sysbuild build MCUboot as a second image next to the application. `sysbuild.conf` is only read when building with `west build --sysbuild` (see [Build and flash](#build-and-flash)).
 
 ### Declare the flash partitions
 
-Our board already defines the flash partitions in the `zephyr/boards/st/nucleo_wl55jc/nucleo_wl55jc.dts` device tree and that is the ones we are using for this project:
+Our board already defines the flash partitions in the `zephyr/boards/st/nucleo_wl55jc/nucleo_wl55jc.dts` device tree, and those are the ones we use in this project:
 
 ```
 &flash0 {
@@ -207,20 +206,22 @@ Our board already defines the flash partitions in the `zephyr/boards/st/nucleo_w
 ```
 
 ### Upgrade mode
-The recommended upgrade mode is `swap-using-offset` and as it is the default we do not need to change anything.
+The upgrade mode is `swap-using-offset`. It is the sysbuild default, so we do not need to change anything.
 
 ### What to flash
-Once the image is built, the file to flash is `merged.hex` that contains the bootloader + signed application
+The build produces two images, flashed in the order of `flash_order` in `build/domains.yaml`: the bootloader
+(`build/mcuboot/zephyr/zephyr.hex`) and then the signed application (`build/drone_telemetry/zephyr/zephyr.signed.hex`).
+`west flash` writes both; the commands below write them one at a time.
 
 ### Generate key for sysbuild
-The key need to be asigned in `sysbuild.conf` in `SB_CONFIG_BOOT_SIGNATURE_KEY_FILE`. How to:
+The key needs to be assigned in `sysbuild.conf` in `SB_CONFIG_BOOT_SIGNATURE_KEY_FILE`. How to:
 
 ```bash
 python3 ../bootloader/mcuboot/scripts/imgtool.py keygen -t ecdsa-p256 -k ../root-ec-p256.pem
 ```
 
 ### Version
-Follow `https://docs.zephyrproject.org/4.4.2/build/version/index.html#version-file`
+Follow [Application version management, VERSION file](https://docs.zephyrproject.org/4.4.2/build/version/index.html#version-file)
 
 ### Command to erase memory
 ```bash
