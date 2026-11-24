@@ -253,7 +253,27 @@ The MCUmgr configuration in `prj.conf` and the `zephyr,uart-mcumgr` chosen node 
 smpmgr --port /dev/ttyACM0 image state-read
 ```
 
-## References
+### Manual update: test, revert, confirm
+Build the new version in its own directory (e.g. `VERSION_MINOR = 2` → `-d build/v0.2.0`), then:
+
+```bash
+# 1. Upload to slot 1. state-read: the new image appears in slot 1.
+smpmgr --port /dev/ttyACM0 image upload build/v0.2.0/drone_telemetry/zephyr/zephyr.signed.bin
+smpmgr --port /dev/ttyACM0 image state-read
+
+# 2. Mark it for test (HASH from state-read) and reset.
+#    MCUboot: "Swap type: test", swap, "Image version: v0.2.0".
+#    state-read: new image in slot 0, active but not confirmed; old image in slot 1.
+smpmgr --port /dev/ttyACM0 image state-write <HASH>
+smpmgr --port /dev/ttyACM0 os reset
+
+# 3a. Reset without confirming: MCUboot "Swap type: revert", back to the old image.
+smpmgr --port /dev/ttyACM0 os reset
+
+# 3b. Or confirm the running image, then reset: "Swap type: none", the new image stays.
+smpmgr --port /dev/ttyACM0 image state-write --confirm
+smpmgr --port /dev/ttyACM0 os reset
+```
 
 All Zephyr links point to the version this project is built with, **v4.4.2**.
 
