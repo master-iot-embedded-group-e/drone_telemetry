@@ -43,6 +43,8 @@ build
 *.i*86
 *.x86_64
 *.hex
+# Demo images (releases/README.md)
+!releases/*.hex
 
 # Debug files
 *.dSYM/
