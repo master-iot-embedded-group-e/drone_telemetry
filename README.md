@@ -219,7 +219,8 @@ The key need to be asigned in `sysbuild.conf` in `SB_CONFIG_BOOT_SIGNATURE_KEY_F
 python3 ../bootloader/mcuboot/scripts/imgtool.py keygen -t ecdsa-p256 -k ../root-ec-p256.pem
 ```
 
-
+### Version
+Follow `https://docs.zephyrproject.org/4.4.2/build/version/index.html#version-file`
 
 ## References
 
