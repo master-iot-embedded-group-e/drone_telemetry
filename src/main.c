@@ -4,6 +4,7 @@
 #include <zephyr/sys/printk.h>
 #include <zephyr/dfu/mcuboot.h>
 #include <zephyr/sys/reboot.h>
+#include <zephyr/logging/log_ctrl.h>
 #include "interface.h"
 #include "control.h"
 #include "button.h"
@@ -92,6 +93,7 @@ int main(void)
 			else {
 				printk("BIN IMAGE NOT CONFIRMED\n");
 				printk("RESET...\n");
+				log_flush();
 				sys_reboot(SYS_REBOOT_COLD);
 			}
 		}
