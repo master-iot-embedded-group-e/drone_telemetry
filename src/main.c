@@ -2,6 +2,8 @@
 #include <zephyr/kernel.h>
 #include <zephyr/logging/log.h>
 #include <zephyr/sys/printk.h>
+#include <zephyr/dfu/mcuboot.h>
+#include <zephyr/sys/reboot.h>
 #include "interface.h"
 #include "control.h"
 #include "button.h"
@@ -21,6 +23,11 @@ static K_TIMER_DEFINE(tick_timer, tick_timer_expiry, NULL);
 
 int main(void)
 {
+	// Variables for update management
+	static const struct device *const uart_mcumgr_dev =
+		DEVICE_DT_GET(DT_CHOSEN(zephyr_uart_mcumgr));
+	bool img_is_confirmed = boot_is_img_confirmed();
+	// end of variables for update management
 	printk("  Embedded Platforms and Communications for IoT\n \
               Drone Telemetry\n \
               GitHub Repo: \n \
@@ -74,6 +81,19 @@ int main(void)
 		if (loop_period != control.loop_period) {
 			k_timer_start(&tick_timer, K_MSEC(control.loop_period), K_MSEC(control.loop_period));
 			loop_period = control.loop_period;
+		}
+
+		if (!img_is_confirmed ) {
+			if (device_is_ready(uart_mcumgr_dev)) {
+				img_is_confirmed = 0 == boot_write_img_confirmed();
+			}
+			else printk("UPDATE PORT NOT AVAILABLE. REVERTING SWAPP\n");
+			if (img_is_confirmed) printk("BIN IMAGE CONFIRMED\n");
+			else {
+				printk("BIN IMAGE NOT CONFIRMED\n");
+				printk("RESET...\n");
+				sys_reboot(SYS_REBOOT_COLD);
+			}
 		}
 	}
 }
