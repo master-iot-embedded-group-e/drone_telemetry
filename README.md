@@ -216,7 +216,7 @@ Once the image is built, the file to flash is `merged.hex` that contains the boo
 The key need to be asigned in `sysbuild.conf` in `SB_CONFIG_BOOT_SIGNATURE_KEY_FILE`. How to:
 
 ```bash
-python3 ../bootloader/mcuboot/scripts/imgtool.py keygen -k root-ec-p256.pem
+python3 ../bootloader/mcuboot/scripts/imgtool.py keygen -t ecdsa-p256 -k ../root-ec-p256.pem
 ```
 
 
