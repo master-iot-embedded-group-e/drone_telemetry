@@ -169,7 +169,7 @@ Zephyr includes tools to configure the bootloader and also allows the bootloader
 
 ### Enable MCUboot
 
-Add `SB_CONFIG_BOOTLOADER_MCUBOOT=y` to `sysbuild.conf` so that the included tool `sysbuild` is added when calling `west build` 
+Add `SB_CONFIG_BOOTLOADER_MCUBOOT=y` to `sysbuild.conf` so that the included tool `sysbuild` is added when calling `west build -b <board> --sysbuild -- -DSB_CONFIG_BOOTLOADER_MCUBOOT=y` 
 
 ### Declare the flash partitions
 
@@ -207,7 +207,7 @@ Our board already defines the flash partitions in the `zephyr/boards/st/nucleo_w
 ```
 
 ### Upgrade mode
-The recommended upgrade mode is `swap-using-offset` and as it is de default we do not need to change anything.
+The recommended upgrade mode is `swap-using-offset` and as it is the default we do not need to change anything.
 
 ### What to flash
 Once the image is built, the file to flash is `merged.hex` that contains the bootloader + signed application
