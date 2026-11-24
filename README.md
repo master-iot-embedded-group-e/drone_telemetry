@@ -212,6 +212,13 @@ The recommended upgrade mode is `swap-using-offset` and as it is the default we 
 ### What to flash
 Once the image is built, the file to flash is `merged.hex` that contains the bootloader + signed application
 
+### Generate key for sysbuild
+The key need to be asigned in `sysbuild.conf` in `SB_CONFIG_BOOT_SIGNATURE_KEY_FILE`. How to:
+
+```bash
+python3 ../bootloader/mcuboot/scripts/imgtool.py keygen -k root-ec-p256.pem
+```
+
 
 
 ## References
