@@ -31,7 +31,7 @@ static int split_and_parse(const char *nmea, struct gps_snapshot *out)
 
 static const char *gps_line(const struct gps_snapshot *gps, char *buf, size_t len)
 {
-	test_report_format(buf, len, gps, &imu_invalid, &ldr_invalid, &env_invalid);
+	test_report_format(buf, len, "TEST", "IDLE", gps, &imu_invalid, &ldr_invalid, &env_invalid);
 
 	char *start = strstr(buf, "GPS: ");
 	zassert_not_null(start);

@@ -1,3 +1,4 @@
+#include <math.h>
 #include <zephyr/kernel.h>
 #include <zephyr/device.h>
 #include <zephyr/drivers/uart.h>
@@ -11,14 +12,17 @@
 
 LOG_MODULE_REGISTER(control, APP_LOG_LEVEL);
 
+#define DRONE_INACTIVE_SAMPLES  150   // 3 s at rest: -> IDLE, clears a crash
+
 K_EVENT_DEFINE(e_enable_devices);
 
 static const struct device *const console = DEVICE_DT_GET(DT_CHOSEN(zephyr_console));
 
 const char *state_string[5] = {"RESERVED", "TEST", "NORMAL", "SIMU", "ADVANCED"};
-static void drone(Drone_State_t *state);
+static const char *drone_string[4] = {"RESERVED", "IDLE", "FLYING", "PROBLEM"};
+static void drone(Control_t *control);
 
-static void test_report_print(void)
+static void test_report_print(const Control_t *control)
 {
 	static char buf[TEST_REPORT_MAX_LEN];
 	struct gps_snapshot gps;
@@ -31,7 +35,8 @@ static void test_report_print(void)
 	ldr_snapshot_get(&ldr);
 	temp_hum_snapshot_get(&env);
 
-	size_t n = test_report_format(buf, sizeof(buf), &gps, &imu, &ldr, &env);
+	size_t n = test_report_format(buf, sizeof(buf), state_string[control->state],
+				      drone_string[control->drone.state], &gps, &imu, &ldr, &env);
 	if (n >= sizeof(buf))
 	{
 		LOG_WRN("test report truncated: %zu B", n);
@@ -39,7 +44,7 @@ static void test_report_print(void)
 	printk("%s\n", buf);
 }
 
-static void simu_report_print(Drone_State_t drone)
+static void simu_report_print(const Drone_t *drone)
 {
 	static char buf[SIMU_FRAME_BUF_LEN];
 	static uint16_t seq;
@@ -56,8 +61,9 @@ static void simu_report_print(Drone_State_t drone)
 	const struct simu_meta meta = {
 		.seq = seq++,
 		.tms = (uint32_t)k_uptime_get(),
-		.drone = drone,
-		.flags = SIMU_FLAG_INERTIAL_ONLY | SIMU_FLAG_YAW_UNRELIABLE,
+		.drone = drone->state,
+		.flags = SIMU_FLAG_INERTIAL_ONLY | SIMU_FLAG_YAW_UNRELIABLE |
+			 (drone->crash ? SIMU_FLAG_IMPACT : 0),
 	};
 
 	size_t n = simu_report_format(buf, sizeof(buf), &meta, &gps, &imu, &ldr, &env);
@@ -96,7 +102,10 @@ void fsm(Control_t *control)
 	}
 	control->state = new_state;
 
-	drone(&control->drone);
+	if (control->event_bits & EV_IMU)
+	{
+		drone(control);
+	}
 
 	// Evaluate outputs
 	switch ((uint8_t)control->state)
@@ -106,18 +115,14 @@ void fsm(Control_t *control)
 		control->loop_period = TEST_REPORT_PERIOD_MS;
 		if (control->event_bits & EV_TICK)
 		{
-			test_report_print();
+			test_report_print(control);
 		}
 		break;
 	case NORMAL:
-		rgb_set_color((rgb_t){
-				.green = (control->drone == FLYING) || (control->drone == IDLE),
-				.red = (control->drone == PROBLEM) || (control->drone == FLYING),
-				.blue = false});
 		control->loop_period = NORMAL_REPORT_PERIOD_MS;
 		if (control->event_bits & EV_TICK)
 		{
-			test_report_print();
+			test_report_print(control);
 		}
 		break;
 
@@ -126,7 +131,7 @@ void fsm(Control_t *control)
 		rgb_set_color((rgb_t){.red = true, .green = true, .blue = true});
 		if (control->event_bits & EV_TICK)
 		{
-			simu_report_print(control->drone);
+			simu_report_print(&control->drone);
 		}
 		break;
 
@@ -137,36 +142,112 @@ void fsm(Control_t *control)
 	}
 }
 
-static void drone(Drone_State_t *state)
+static uint16_t debounce_count(uint16_t n, bool cond)
 {
-	// State evaluation
-	Drone_State_t new_state = *state;
-/* TODO: aqui hay que incluir las comprobaciones de fallo, o vuelo para cambiar de estado
-	if (control->event_bits & EV_BUTTON) {
-		new_state = (control->state + 1) & 0x03;
-		if (new_state == 0) new_state = FSM_INITIAL_STATE;
-	}
-*/
-	// Evaluate and store new state
-	if (*state != new_state)
+	if (!cond)
 	{
+		return 0;
 	}
-	*state = new_state;
+	else if (n < UINT16_MAX)
+	{
+		return n + 1;
+	}
+	else
+	{
+		return n;
+	}
+}
 
-	// Evaluate outputs
-	switch ((uint8_t)*state)
+static void drone(Control_t *control)
+{
+	Drone_t *d = &control->drone;
+	struct imu_snapshot imu;
+
+	imu_snapshot_get(&imu);
+
+	// Inputs evaluation
+	d->invalid_n = debounce_count(d->invalid_n, !imu.valid);
+	if (imu.valid)
+	{
+		// |a| -> mod of acceleration. Meaning:
+		// G (9,81 ms2) means idle (reposo)
+		// <- G -> moves arround G means that is moving somewhat
+		// 0G means free fall 
+		// > 3G (30 m/s2) means a crash.
+		//
+		// |g| -> mod of gyro. Meaning:
+		// How fast the drone rotates.
+		// idle should give 0 º/s
+		const accel_ms2_t *a = &imu.accel_ms2;
+		const gyro_dps_t *g = &imu.gyro_dps;
+		float acc = sqrtf(a->x * a->x + a->y * a->y + a->z * a->z);
+		float rate = sqrtf(g->x * g->x + g->y * g->y + g->z * g->z);
+		// we are moving if we are having changes from G
+		// or if we rotate over 10º in one second
+		bool active = (fabsf(acc - 9.81f) > 0.5f) || (rate > 10.0f);
+		// tilted over if we have pitch or roll over 60º
+		bool tilted = (fabsf(imu.att_deg.roll) > 60.0f) ||
+			      (fabsf(imu.att_deg.pitch) > 60.0f);
+
+		d->active_n = debounce_count(d->active_n, active);
+		d->inactive_n = debounce_count(d->inactive_n, !active);
+		d->freefall_n = debounce_count(d->freefall_n, acc < 3.0f);
+		d->tilted_n = debounce_count(d->tilted_n, tilted);
+
+		if ((acc > 30.0f) || (d->freefall_n >= 5))
+		{
+			d->crash = true;
+		}
+		if (d->inactive_n >= DRONE_INACTIVE_SAMPLES)
+		{
+			d->crash = false;
+		}
+	}
+	else
+	{
+		// No data, no evidence of motion or rest.
+		d->active_n = 0;
+		d->inactive_n = 0;
+	}
+
+	Drone_State_t new_state = d->state;
+	if (d->crash || (d->tilted_n >= 25) || (d->invalid_n >= 10))
+	{
+		new_state = PROBLEM;
+	}
+	else if (d->inactive_n >= DRONE_INACTIVE_SAMPLES)
+	{
+		new_state = IDLE;
+	}
+	else if (d->active_n >= 10)
+	{
+		new_state = FLYING;
+	}
+
+	// Evaluate and store new state
+	if (d->state != new_state)
+	{
+		LOG_INF("drone: %s", drone_string[new_state]);
+	}
+	d->state = new_state;
+
+	if (control->state != NORMAL)
+	{
+		return;
+	}
+	switch ((uint8_t)d->state)
 	{
 	case IDLE:
+		rgb_set_color((rgb_t){.green = true});
 		break;
 	case FLYING:
+		rgb_set_color((rgb_t){.red = true, .green = true}); // yellow
 		break;
-
 	case PROBLEM:
+		rgb_set_color((rgb_t){.red = true});
 		break;
-
-
 	default:
-		LOG_WRN("Unexpected state: %d", (uint8_t)*state);
+		LOG_WRN("Unexpected drone state: %d", (uint8_t)d->state);
 		break;
 	}
 }
