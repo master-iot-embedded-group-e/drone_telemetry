@@ -19,6 +19,7 @@ FAKE_VALUE_FUNC(size_t, test_report_format, char *, size_t, const char *, const 
                 const struct gps_snapshot *,
                 const struct imu_snapshot *, const struct ldr_snapshot *,
                 const struct temp_hum_snapshot *);
+FAKE_VALUE_FUNC(size_t, stats_report_format, char *, size_t, const Stats_t *);
 FAKE_VALUE_FUNC(size_t, simu_report_format, char *, size_t, const struct simu_meta *,
                 const struct gps_snapshot *, const struct imu_snapshot *,
                 const struct ldr_snapshot *, const struct temp_hum_snapshot *);
@@ -53,6 +54,7 @@ static void fsm_before(void *f)
     RESET_FAKE(ldr_snapshot_get);
     RESET_FAKE(temp_hum_snapshot_get);
     RESET_FAKE(test_report_format);
+    RESET_FAKE(stats_report_format);
     RESET_FAKE(simu_report_format);
     FFF_RESET_HISTORY();
     k_event_clear(&e_enable_devices, EV_ADC_ON);
