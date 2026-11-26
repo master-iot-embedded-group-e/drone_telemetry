@@ -174,6 +174,9 @@ static void drone(Drone_State_t *state)
 		const gyro_dps_t *g = &imu.gyro_dps;
 		float acc = sqrtf(a->x * a->x + a->y * a->y + a->z * a->z);
 		float rate = sqrtf(g->x * g->x + g->y * g->y + g->z * g->z);
+		// we are moving if we are having changes from G
+		// or if we rotate over 10º in one second
+		bool active = (fabsf(acc - 9.81f) > 0.5f) || (rate > 10.0f);
 	}
 	// Evaluate outputs
 	switch ((uint8_t)*state)
