@@ -144,8 +144,6 @@ void fsm(Control_t *control)
 	}
 }
 
-// Debounce counter: consecutive samples meeting cond (saturating), 0 as soon as
-// one does not. The caller compares it with the number of samples required.
 static uint16_t debounce_count(uint16_t n, bool cond)
 {
 	if (!cond)
