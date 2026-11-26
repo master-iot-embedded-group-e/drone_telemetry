@@ -11,6 +11,7 @@
 #define NORMAL_REPORT_PERIOD_MS 5000
 #define TEST_REPORT_PERIOD_MS 2000
 #define SIMU_REPORT_PERIOD_MS 100
+#define NORMAL_STATS_WINDOW_MS 30000
 
 typedef enum
 {
@@ -38,8 +39,25 @@ typedef struct {
 } Drone_t;
 
 typedef struct {
+	float sum;
+	float min;
+	float max;
+	uint32_t n;
+} Stat_t;
+
+typedef struct {
+	Stat_t acc;
+	Stat_t rate;
+	Stat_t light;
+	Stat_t temp;
+	Stat_t hum;
+	uint8_t ticks;
+} Stats_t;
+
+typedef struct {
 	Fsm_t state;
 	Drone_t drone;
+	Stats_t stats;
 	uint32_t event_bits;
 	uint32_t loop_period;
 } Control_t;
