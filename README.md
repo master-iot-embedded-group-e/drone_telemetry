@@ -69,9 +69,9 @@ It describes a **common-cathode** RGB LED.
 # Common-cathode RGB LED (default)
 west build --sysbuild -p auto -b nucleo_wl55jc . -d build
 
-# Common-anode RGB LED: add the extra overlay
+# Carlos board (common-anode RGB LED, LDR calibration): add the extra overlay
 west build --sysbuild -p auto -b nucleo_wl55jc . -d build -- \
-    -DEXTRA_DTC_OVERLAY_FILE=boards/common_anode.overlay
+    -DEXTRA_DTC_OVERLAY_FILE=boards/carlos.overlay
 
 # Flash
 west flash -d build -r openocd --cmd-pre-init "reset_config srst_only srst_nogate connect_assert_srst"
@@ -122,7 +122,8 @@ The answer is the devicetree. The application code only sets a LED *active* or *
 GPIO flags in the overlay:
 
 - `boards/nucleo_wl55jc.overlay`: `GPIO_ACTIVE_HIGH` (common cathode).
-- `boards/common_anode.overlay`: overrides the three LED pins with `GPIO_ACTIVE_LOW`.
+- `boards/carlos.overlay`: overrides the three LED pins with `GPIO_ACTIVE_LOW`, and adds the LDR
+  calibration of that board.
 
 The second overlay is added with [EXTRA_DTC_OVERLAY_FILE](https://github.com/zephyrproject-rtos/zephyr/blob/v4.4.2/doc/build/dts/howtos.rst?plain=1#L220-L320), so each member only changes the build command (see [Build and flash](#build-and-flash)). The same source code drives both LEDs.
 
