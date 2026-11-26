@@ -155,7 +155,17 @@ static void drone(Drone_State_t *state)
 	{
 	}
 	*state = new_state;
+	struct imu_snapshot imu;
 
+	imu_snapshot_get(&imu);
+
+	if (imu.valid)
+	{
+		const accel_ms2_t *a = &imu.accel_ms2;
+		const gyro_dps_t *g = &imu.gyro_dps;
+		float acc = sqrtf(a->x * a->x + a->y * a->y + a->z * a->z);
+		float rate = sqrtf(g->x * g->x + g->y * g->y + g->z * g->z);
+	}
 	// Evaluate outputs
 	switch ((uint8_t)*state)
 	{
