@@ -43,20 +43,6 @@ static const char *gps_line(const struct gps_snapshot *gps, char *buf, size_t le
 
 ZTEST_SUITE(nmea_gga, NULL, NULL, NULL, NULL, NULL);
 
-ZTEST_EXPECT_FAIL(nmea_gga, test_split_keeps_empty_fields);
-ZTEST_EXPECT_FAIL(nmea_gga, test_split_gga_no_fix_field_count);
-ZTEST_EXPECT_FAIL(nmea_gga, test_split_too_many_fields);
-ZTEST_EXPECT_FAIL(nmea_gga, test_parse_fix_north_west);
-ZTEST_EXPECT_FAIL(nmea_gga, test_parse_fix_south_east);
-ZTEST_EXPECT_FAIL(nmea_gga, test_parse_rounds_to_nearest_udeg);
-ZTEST_EXPECT_FAIL(nmea_gga, test_parse_no_fix);
-ZTEST_EXPECT_FAIL(nmea_gga, test_parse_rejects_other_sentence);
-ZTEST_EXPECT_FAIL(nmea_gga, test_parse_rejects_too_few_fields);
-ZTEST_EXPECT_FAIL(nmea_gga, test_parse_rejects_minutes_out_of_range);
-ZTEST_EXPECT_FAIL(nmea_gga, test_parse_leaves_out_untouched_on_error);
-ZTEST_EXPECT_FAIL(nmea_gga, test_sentence_to_spec_line);
-ZTEST_EXPECT_FAIL(nmea_gga, test_no_fix_sentence_to_spec_line);
-
 ZTEST(nmea_gga, test_split_keeps_empty_fields)
 {
 	int argc = split("a,b,,c");
