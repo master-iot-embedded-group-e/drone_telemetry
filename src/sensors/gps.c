@@ -135,6 +135,7 @@ int gps_thread(void)
 		}
 		else
 		{
+			gps_snapshot_set(false, NULL);
 			if (err != -EAGAIN)
 			{
 				LOG_ERR("Could not read NMEA sentence: %d", err);
