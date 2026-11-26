@@ -173,3 +173,8 @@ static void drone(Drone_State_t *state)
 		break;
 	}
 }
+// |a| -> mod of acceleration. Meaning:
+// G (9,81 ms2) means idle (reposo)
+// <- G -> moves arround G means that is moving somewhat
+// 0G means free fall 
+// > 2G means a crash.
