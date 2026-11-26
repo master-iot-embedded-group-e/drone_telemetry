@@ -4,10 +4,10 @@ manifest:
   remotes:
     - name: zephyrproject-rtos
       url-base: https://github.com/zephyrproject-rtos
-    - name: cegea
-      url-base: https://codeberg.org/cegea
     - name: Omarpparada
       url-base: https://github.com/Omarpparada
+    - name: group-e
+      url-base: https://github.com/master-iot-embedded-group-e
   projects:
     - name: zephyr
       remote: zephyrproject-rtos
@@ -15,7 +15,7 @@ manifest:
       import:
         name-allowlist: [hal_stm32, cmsis_6, cmsis, picolibc, mcuboot, zcbor]   # only the modules this board needs
     - name: zephyr-si7021-module
-      remote: cegea
+      remote: group-e
       revision: v0.2.0            # better a tag or commit SHA to pin it
       path: modules/si7021
     - name: zephyr-pa6h-gps-module
