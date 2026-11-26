@@ -243,7 +243,40 @@ west flash -d build --domain drone_telemetry -r openocd \
     --cmd-pre-init "reset_config srst_only srst_nogate connect_assert_srst"
 ```
 
-## References
+## Serial update (MCUmgr)
+
+### Configuration
+The MCUmgr configuration in `prj.conf` and the `zephyr,uart-mcumgr` chosen node in `boards/nucleo_wl55jc.overlay` follow the [smp_svr sample](https://docs.zephyrproject.org/4.4.2/samples/subsys/mgmt/mcumgr/smp_svr/README.html) (its `prj.conf` + `serial.conf`) and the [SMP transport over UART and console](https://docs.zephyrproject.org/4.4.2/services/device_mgmt/smp_transport.html#uart-serial-and-console).
+
+### Check the image state
+```bash
+smpmgr --port /dev/ttyACM0 image state-read
+```
+
+### Manual update: test, revert, confirm
+Build the new version in its own directory (e.g. `VERSION_MINOR = 2` → `-d build/v0.2.0`), then follow the steps below.
+
+The console and SMP share `/dev/ttyACM0`, so close `tio` before each `smpmgr` command: two programs reading one port split the bytes between them. To see the whole boot log, reset with the black RESET button while `tio` is open.
+
+```bash
+# 1. tio closed. Upload to slot 1 and mark it for test (HASH of slot 1 from state-read).
+smpmgr --port /dev/ttyACM0 image upload build/v0.2.0/drone_telemetry/zephyr/zephyr.signed.bin
+smpmgr --port /dev/ttyACM0 image state-read
+smpmgr --port /dev/ttyACM0 image state-write <HASH>
+
+# 2. Open the console (exit: Ctrl-t q) and press RESET.
+#    MCUboot: "Swap type: test", swap, "Image version: v0.2.0".
+#    The app confirms itself after the first tick: "BIN IMAGE CONFIRMED".
+tio /dev/ttyACM0
+
+# 3. tio closed. state-read: new image in slot 0, active and confirmed.
+smpmgr --port /dev/ttyACM0 image state-read
+
+# 4. Open tio and press RESET: "Swap type: none", the new image stays.
+tio /dev/ttyACM0
+```
+
+An image that does not confirm itself is reverted on the next reset ("Swap type: revert"). It can still be confirmed by hand with `smpmgr --port /dev/ttyACM0 image state-write --confirm`.
 
 All Zephyr links point to the version this project is built with, **v4.4.2**.
 

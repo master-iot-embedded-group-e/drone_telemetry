@@ -35,6 +35,10 @@
             label = "BLUE LED at D8";
         };
     };
+
+    chosen {
+        zephyr,uart-mcumgr = &lpuart1;
+    };
 };
 
 &adc1 {
