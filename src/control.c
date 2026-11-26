@@ -66,11 +66,8 @@ static void normal_stats(Stats_t *s, uint32_t event_bits)
 		imu_snapshot_get(&imu);
 		if (imu.valid)
 		{
-			const accel_ms2_t *a = &imu.accel_ms2;
-			const gyro_dps_t *g = &imu.gyro_dps;
-
-			stat_add(&s->acc, sqrtf(a->x * a->x + a->y * a->y + a->z * a->z));
-			stat_add(&s->rate, sqrtf(g->x * g->x + g->y * g->y + g->z * g->z));
+			stat_add(&s->acc, imu.acc_norm_ms2);
+			stat_add(&s->rate, imu.rate_norm_dps);
 		}
 	}
 
@@ -253,10 +250,8 @@ static void drone(Control_t *control)
 		// |g| -> mod of gyro. Meaning:
 		// How fast the drone rotates.
 		// idle should give 0 º/s
-		const accel_ms2_t *a = &imu.accel_ms2;
-		const gyro_dps_t *g = &imu.gyro_dps;
-		float acc = sqrtf(a->x * a->x + a->y * a->y + a->z * a->z);
-		float rate = sqrtf(g->x * g->x + g->y * g->y + g->z * g->z);
+		float acc = imu.acc_norm_ms2;
+		float rate = imu.rate_norm_dps;
 		// we are moving if we are having changes from G
 		// or if we rotate over 10º in one second
 		bool active = (fabsf(acc - 9.81f) > 0.5f) || (rate > 10.0f);

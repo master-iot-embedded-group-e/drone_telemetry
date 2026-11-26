@@ -44,6 +44,8 @@ static void imu_snapshot_set(
 	int64_t *uptime_ms,
 	accel_ms2_t *acc,
 	gyro_dps_t *gyro,
+	float *acc_norm,
+	float *rate_norm,
 	att_deg_t *att,
 	pos_m_t *pos,
 	vel_ms_t *vel)
@@ -53,6 +55,8 @@ static void imu_snapshot_set(
 	if (NULL != uptime_ms) snapshot.uptime_ms = *uptime_ms;
 	if (NULL != acc) snapshot.accel_ms2 = *acc;
 	if (NULL != gyro) snapshot.gyro_dps = *gyro;
+	if (NULL != acc_norm) snapshot.acc_norm_ms2 = *acc_norm;
+	if (NULL != rate_norm) snapshot.rate_norm_dps = *rate_norm;
 	if (NULL != att) snapshot.att_deg = *att;
 	if (NULL != pos) snapshot.pos_m = *pos;
 	if (NULL != vel) snapshot.vel_ms = *vel;
@@ -200,6 +204,8 @@ static void imu_thread(void *p1, void *p2, void *p3)
 				NULL,
 				NULL,
 				NULL,
+				NULL,
+				NULL,
 				NULL
 			);
 			LOG_ERR("read failed: %d", err);
@@ -219,6 +225,9 @@ static void imu_thread(void *p1, void *p2, void *p3)
 		gyro.y -= gyro_bias.y;
 		gyro.z -= gyro_bias.z;
 
+		float acc_norm = sqrtf(accel.x * accel.x + accel.y * accel.y + accel.z * accel.z);
+		float rate_norm = sqrtf(gyro.x * gyro.x + gyro.y * gyro.y + gyro.z * gyro.z);
+
 		if (have_prev)
 		{
 			delta_time_s = (float)(now_ticks - prev_ticks) / CONFIG_SYS_CLOCK_TICKS_PER_SEC;
@@ -233,6 +242,8 @@ static void imu_thread(void *p1, void *p2, void *p3)
 			&uptime_ms,
 			&accel,
 			&gyro,
+			&acc_norm,
+			&rate_norm,
 			&att,
 			&pos,
 			&vel
