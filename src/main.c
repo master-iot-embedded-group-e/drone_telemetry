@@ -36,7 +36,7 @@ int main(void)
               Authors:\n \
                 - Omar Pineiro\n \
                 - Carlos Egea\n\n");
-	Control_t control = {
+	static Control_t control = {
 		.state = FSM_INITIAL_STATE,
 		.drone = {.state = IDLE},
 		.event_bits = 0,

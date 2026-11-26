@@ -109,6 +109,29 @@ size_t test_report_format(
 	return pos;
 }
 
+static size_t append_stat(char *buf, size_t len, size_t pos, const char *label,
+			  const Stat_t *s, const char *unit)
+{
+	if (s->n == 0)
+	{
+		return append(buf, len, pos, "%s: n/a\n", label);
+	}
+
+	return append(buf, len, pos, "%s: mean=%+08.2f min=%+08.2f max=%+08.2f %s\n", label,
+		      (double)(s->sum / (float)s->n), (double)s->min, (double)s->max, unit);
+}
+
+size_t stats_report_format(char *buf, size_t len, const Stats_t *stats)
+{
+	size_t pos = append(buf, len, 0, "STATS: last %u s\n", NORMAL_STATS_WINDOW_MS / 1000U);
+
+	pos = append_stat(buf, len, pos, "ACC", &stats->acc, "m/s2");
+	pos = append_stat(buf, len, pos, "GYRO", &stats->rate, "deg/s");
+	pos = append_stat(buf, len, pos, "LIGHT", &stats->light, "%");
+	pos = append_stat(buf, len, pos, "TEMP", &stats->temp, "C");
+	return append_stat(buf, len, pos, "HUM", &stats->hum, "%");
+}
+
 static double clampd(float v, double lo, double hi)
 {
 	double d = (double)v;

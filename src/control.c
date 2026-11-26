@@ -44,6 +44,64 @@ static void test_report_print(const Control_t *control)
 	printk("%s\n", buf);
 }
 
+static void stat_add(Stat_t *s, float v)
+{
+	if (s->n == 0)
+	{
+		s->min = v;
+		s->max = v;
+	}
+	s->sum += v;
+	s->min = MIN(s->min, v);
+	s->max = MAX(s->max, v);
+	s->n++;
+}
+
+static void normal_stats(Stats_t *s, uint32_t event_bits)
+{
+	if (event_bits & EV_IMU)
+	{
+		struct imu_snapshot imu;
+
+		imu_snapshot_get(&imu);
+		if (imu.valid)
+		{
+			const accel_ms2_t *a = &imu.accel_ms2;
+			const gyro_dps_t *g = &imu.gyro_dps;
+
+			stat_add(&s->acc, sqrtf(a->x * a->x + a->y * a->y + a->z * a->z));
+			stat_add(&s->rate, sqrtf(g->x * g->x + g->y * g->y + g->z * g->z));
+		}
+	}
+
+	if (event_bits & EV_TICK)
+	{
+		struct ldr_snapshot ldr;
+		struct temp_hum_snapshot env;
+
+		ldr_snapshot_get(&ldr);
+		temp_hum_snapshot_get(&env);
+		if (ldr.valid)
+		{
+			stat_add(&s->light, (float)ldr.percentage);
+		}
+		if (env.valid)
+		{
+			stat_add(&s->temp, env.temp_c);
+			stat_add(&s->hum, env.hum_pct);
+		}
+		s->ticks++;
+	}
+}
+
+static void stats_report_print(const Stats_t *stats)
+{
+	static char buf[TEST_REPORT_MAX_LEN];
+
+	stats_report_format(buf, sizeof(buf), stats);
+	printk("%s\n", buf);
+}
+
 static void simu_report_print(const Drone_t *drone)
 {
 	static char buf[SIMU_FRAME_BUF_LEN];
@@ -92,12 +150,17 @@ void fsm(Control_t *control)
 	}
 
 	// Evaluate and store new state
-	if (control->state != new_state)
+	bool entered = (control->state != new_state);
+	if (entered)
 	{
 		LOG_INF("fsm: %s", state_string[new_state]);
 		if (new_state == TEST)
 		{
 			LOG_INF("System TEST");
+		}
+		if (new_state == NORMAL)
+		{
+			control->stats = (Stats_t){0};
 		}
 	}
 	control->state = new_state;
@@ -113,23 +176,29 @@ void fsm(Control_t *control)
 	case TEST:
 		rgb_set_color((rgb_t){.blue = true});
 		control->loop_period = TEST_REPORT_PERIOD_MS;
-		if (control->event_bits & EV_TICK)
+		if ((control->event_bits & EV_TICK) || entered)
 		{
 			test_report_print(control);
 		}
 		break;
 	case NORMAL:
 		control->loop_period = NORMAL_REPORT_PERIOD_MS;
-		if (control->event_bits & EV_TICK)
+		normal_stats(&control->stats, control->event_bits);
+		if ((control->event_bits & EV_TICK) || entered)
 		{
 			test_report_print(control);
+		}
+		if (control->stats.ticks * NORMAL_REPORT_PERIOD_MS >= NORMAL_STATS_WINDOW_MS)
+		{
+			stats_report_print(&control->stats);
+			control->stats = (Stats_t){0};
 		}
 		break;
 
 	case SIMU:
 		control->loop_period = SIMU_REPORT_PERIOD_MS;
 		rgb_set_color((rgb_t){.red = true, .green = true, .blue = true});
-		if (control->event_bits & EV_TICK)
+		if ((control->event_bits & EV_TICK) || entered)
 		{
 			simu_report_print(&control->drone);
 		}
