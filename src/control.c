@@ -161,6 +161,15 @@ static void drone(Drone_State_t *state)
 
 	if (imu.valid)
 	{
+		// |a| -> mod of acceleration. Meaning:
+		// G (9,81 ms2) means idle (reposo)
+		// <- G -> moves arround G means that is moving somewhat
+		// 0G means free fall 
+		// > 2G means a crash.
+		//
+		// |g| -> mod of gyro. Meaning:
+		// How fast the drone rotates.
+		// idle should give 0 º/s
 		const accel_ms2_t *a = &imu.accel_ms2;
 		const gyro_dps_t *g = &imu.gyro_dps;
 		float acc = sqrtf(a->x * a->x + a->y * a->y + a->z * a->z);
