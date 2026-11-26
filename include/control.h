@@ -28,8 +28,18 @@ typedef enum
 } Drone_State_t;
 
 typedef struct {
+	bool crash; // impact or free fall, held until the drone is at rest
+	uint16_t active_n;
+	uint16_t inactive_n;
+	uint16_t freefall_n;
+	uint16_t tilted_n;
+	uint16_t invalid_n;
+	Drone_State_t state;
+} Drone_t;
+
+typedef struct {
 	Fsm_t state;
-	Drone_State_t drone;
+	Drone_t drone;
 	uint32_t event_bits;
 	uint32_t loop_period;
 } Control_t;

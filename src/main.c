@@ -38,7 +38,7 @@ int main(void)
                 - Carlos Egea\n\n");
 	Control_t control = {
 		.state = FSM_INITIAL_STATE,
-		.drone = IDLE,
+		.drone = {.state = IDLE},
 		.event_bits = 0,
 		.loop_period = TEST_REPORT_PERIOD_MS
 	};

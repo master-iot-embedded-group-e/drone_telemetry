@@ -56,7 +56,7 @@ static void fsm_before(void *f)
     FFF_RESET_HISTORY();
     k_event_clear(&e_enable_devices, EV_ADC_ON);
 
-    fixture->control = (Control_t){.state = FSM_INITIAL_STATE, .drone = IDLE};
+    fixture->control = (Control_t){.state = FSM_INITIAL_STATE, .drone = {.state = IDLE}};
 
 }
 
