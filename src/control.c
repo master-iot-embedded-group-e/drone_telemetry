@@ -17,7 +17,8 @@ K_EVENT_DEFINE(e_enable_devices);
 static const struct device *const console = DEVICE_DT_GET(DT_CHOSEN(zephyr_console));
 
 const char *state_string[5] = {"RESERVED", "TEST", "NORMAL", "SIMU", "ADVANCED"};
-static void drone(Drone_State_t *state);
+static const char *drone_string[4] = {"RESERVED", "IDLE", "FLYING", "PROBLEM"};
+static void drone(Control_t *control);
 
 static void test_report_print(void)
 {
@@ -141,21 +142,26 @@ void fsm(Control_t *control)
 	}
 }
 
-static void drone(Drone_State_t *state)
+// Debounce counter: consecutive samples meeting cond (saturating), 0 as soon as
+// one does not. The caller compares it with the number of samples required.
+static uint16_t debounce_count(uint16_t n, bool cond)
 {
-	// State evaluation
-	Drone_State_t new_state = *state;
-/* TODO: aqui hay que incluir las comprobaciones de fallo, o vuelo para cambiar de estado
-	if (control->event_bits & EV_BUTTON) {
-		new_state = (control->state + 1) & 0x03;
-		if (new_state == 0) new_state = FSM_INITIAL_STATE;
-	}
-*/
-	// Evaluate and store new state
-	if (*state != new_state)
+	if (!cond)
 	{
+		return 0;
 	}
-	*state = new_state;
+	else if (n < UINT16_MAX)
+	{
+		return n + 1;
+	}
+	else
+	{
+		return n;
+	}
+}
+
+static void drone(Control_t *control)
+{
 	Drone_t *d = &control->drone;
 	struct imu_snapshot imu;
 
@@ -189,6 +195,15 @@ static void drone(Drone_State_t *state)
 		d->inactive_n = debounce_count(d->inactive_n, !active);
 		d->freefall_n = debounce_count(d->freefall_n, acc < 3.0f);
 		d->tilted_n = debounce_count(d->tilted_n, tilted);
+
+		if ((acc > 30.0f) || (d->freefall_n >= 5))
+		{
+			d->crash = true;
+		}
+		if (d->inactive_n >= DRONE_INACTIVE_SAMPLES)
+		{
+			d->crash = false;
+		}
 	}
 	else
 	{
@@ -197,6 +212,26 @@ static void drone(Drone_State_t *state)
 		d->inactive_n = 0;
 	}
 
+	Drone_State_t new_state = d->state;
+	if (d->crash || (d->tilted_n >= 25) || (d->invalid_n >= 10))
+	{
+		new_state = PROBLEM;
+	}
+	else if (d->inactive_n >= DRONE_INACTIVE_SAMPLES)
+	{
+		new_state = IDLE;
+	}
+	else if (d->active_n >= 10)
+	{
+		new_state = FLYING;
+	}
+
+	// Evaluate and store new state
+	if (d->state != new_state)
+	{
+		LOG_INF("drone: %s", drone_string[new_state]);
+	}
+	d->state = new_state;
 
 	// Evaluate outputs
 	switch ((uint8_t)d->state)
