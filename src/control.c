@@ -178,3 +178,7 @@ static void drone(Drone_State_t *state)
 // <- G -> moves arround G means that is moving somewhat
 // 0G means free fall 
 // > 2G means a crash.
+//
+// |g| -> mod of gyro. Meaning:
+// How fast the drone rotates.
+// idle should give 0 º/s
