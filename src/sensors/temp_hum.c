@@ -46,6 +46,18 @@ int temp_hum_init(void)
 	return 0;
 }
 
+static int temp_hum_reinit(void)
+{
+	int err = device_deinit(si7021);
+
+	if (err == 0)
+	{
+		err = device_init(si7021);
+	}
+	LOG_WRN("re-init: %d", err);
+	return err;
+}
+
 int temp_hum_read(void)
 {
 	struct sensor_value temp;
@@ -56,6 +68,7 @@ int temp_hum_read(void)
 	{
 		LOG_ERR("fetch failed: %d", err);
 		temp_hum_snapshot_set(false, NULL, NULL, NULL);
+		temp_hum_reinit();
 		return err;
 	}
 

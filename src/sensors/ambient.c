@@ -29,8 +29,6 @@ void ambient_sensors_thread(void *p1, void *p2, void *p3)
 	if (err < 0)
 	{
 		LOG_ERR("ERROR: could not initialize si7021. %d", err);
-		LOG_ERR("ERROR: Producer will not start");
-		return;
 	}
 
 	LOG_INF("thread init");
@@ -59,8 +57,7 @@ void ambient_sensors_thread(void *p1, void *p2, void *p3)
 		err = temp_hum_read();
 		if (err < 0)
 		{
-			LOG_ERR("ERROR: could not read LDR: %d", err);
-			return;
+			LOG_ERR("ERROR: could not read si7021: %d", err);
 		}
 
 		// If the ADC is marked as disabled, stop the timer and wait here. A running
