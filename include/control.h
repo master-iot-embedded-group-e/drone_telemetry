@@ -35,6 +35,7 @@ typedef struct {
 	uint16_t freefall_n;
 	uint16_t tilted_n;
 	uint16_t invalid_n;
+	uint16_t env_invalid_n;
 	Drone_State_t state;
 } Drone_t;
 
