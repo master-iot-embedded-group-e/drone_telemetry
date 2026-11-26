@@ -12,6 +12,8 @@
 
 LOG_MODULE_REGISTER(control, APP_LOG_LEVEL);
 
+#define DRONE_INACTIVE_SAMPLES  150   // 3 s at rest: -> IDLE, clears a crash
+
 K_EVENT_DEFINE(e_enable_devices);
 
 static const struct device *const console = DEVICE_DT_GET(DT_CHOSEN(zephyr_console));
