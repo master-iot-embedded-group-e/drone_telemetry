@@ -44,7 +44,9 @@ static void imu_snapshot_set(
 	int64_t *uptime_ms,
 	accel_ms2_t *acc,
 	gyro_dps_t *gyro,
-	att_deg_t *att)
+	att_deg_t *att,
+	pos_m_t *pos,
+	vel_ms_t *vel)
 {
 	k_mutex_lock(&snapshot_lock, K_FOREVER);
 	snapshot.valid = valid;
@@ -52,6 +54,8 @@ static void imu_snapshot_set(
 	if (NULL != acc) snapshot.accel_ms2 = *acc;
 	if (NULL != gyro) snapshot.gyro_dps = *gyro;
 	if (NULL != att) snapshot.att_deg = *att;
+	if (NULL != pos) snapshot.pos_m = *pos;
+	if (NULL != vel) snapshot.vel_ms = *vel;
 	k_mutex_unlock(&snapshot_lock);
 }
 
@@ -156,6 +160,8 @@ static void imu_thread(void *p1, void *p2, void *p3)
 	accel_ms2_t accel;
 	gyro_dps_t gyro;
 	att_deg_t att = {0};
+	pos_m_t pos = {0};
+	vel_ms_t vel = {0};
 	int64_t prev_ticks = 0;
 	bool have_prev = false;
 	uint32_t n = 0;
@@ -192,6 +198,8 @@ static void imu_thread(void *p1, void *p2, void *p3)
 				NULL,
 				NULL,
 				NULL,
+				NULL,
+				NULL,
 				NULL
 			);
 			LOG_ERR("read failed: %d", err);
@@ -225,7 +233,9 @@ static void imu_thread(void *p1, void *p2, void *p3)
 			&uptime_ms,
 			&accel,
 			&gyro,
-			&att
+			&att,
+			&pos,
+			&vel
 		);
 		k_event_post(&e_inputs, EV_IMU);
 
