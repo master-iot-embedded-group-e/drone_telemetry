@@ -97,9 +97,12 @@ Powered through a GPIO pin so it is only energized while a measurement is being 
 | `+` | D2 |
 | `S` | A0 |
 
-The ADC uses 12-bit resolution, so the raw value goes from 0 to 4095. The percentage is computed
-against the full-scale range, `raw * 100 / 4095`, and then inverted (`100 - %`) so that a higher
-value means more light.
+The ADC uses 12-bit resolution, so the raw value goes from 0 to 4095. The light percentage is a
+linear interpolation between two calibration points measured on each board, `ldr-dark-raw` (0 %)
+and `ldr-bright-raw` (100 %) in the `/zephyr,user` node of the board overlay:
+`% = (raw - dark) * 100 / (bright - dark)`, clamped to 0-100. A reading outside the calibrated
+range is clamped and raises SIMU flag bit 2. Without calibration points the full scale (0-4095) is
+used and SIMU flag bit 5 (calibration pending) is raised.
 
 ### RGB
 
