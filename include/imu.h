@@ -18,6 +18,20 @@ typedef struct
 	float z;
 } gyro_dps_t;
 
+typedef struct
+{
+	float x;
+	float y;
+	float z;
+} pos_m_t;
+
+typedef struct
+{
+	float x;
+	float y;
+	float z;
+} vel_ms_t;
+
 typedef struct 
 {
 	float pitch;
@@ -32,6 +46,8 @@ struct imu_snapshot
 	accel_ms2_t accel_ms2;
 	gyro_dps_t gyro_dps;
 	att_deg_t att_deg;
+	pos_m_t pos_m;
+	vel_ms_t vel_ms;
 	bool calibrated;
 };
 
