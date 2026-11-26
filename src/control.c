@@ -177,6 +177,10 @@ static void drone(Drone_State_t *state)
 		// we are moving if we are having changes from G
 		// or if we rotate over 10º in one second
 		bool active = (fabsf(acc - 9.81f) > 0.5f) || (rate > 10.0f);
+		// tilted over if we have pitch or roll over 60º
+		bool tilted = (fabsf(imu.att_deg.roll) > 60.0f) ||
+			      (fabsf(imu.att_deg.pitch) > 60.0f);
+
 	}
 	// Evaluate outputs
 	switch ((uint8_t)*state)
