@@ -232,13 +232,16 @@ static void drone(Control_t *control)
 	Drone_t *d = &control->drone;
 	struct imu_snapshot imu;
 	struct temp_hum_snapshot env;
+	struct gps_snapshot gps;
 
 	imu_snapshot_get(&imu);
 	temp_hum_snapshot_get(&env);
+	gps_snapshot_get(&gps);
 
 	// Inputs evaluation
 	d->invalid_n = debounce_count(d->invalid_n, !imu.valid);
 	d->env_invalid_n = debounce_count(d->env_invalid_n, !env.valid);
+	d->gps_invalid_n = debounce_count(d->gps_invalid_n, !gps.valid);
 	if (imu.valid)
 	{
 		// |a| -> mod of acceleration. Meaning:
@@ -284,7 +287,7 @@ static void drone(Control_t *control)
 
 	Drone_State_t new_state = d->state;
 	if (d->crash || (d->tilted_n >= 25) || (d->invalid_n >= 10) ||
-	    (d->env_invalid_n >= 150))
+	    (d->env_invalid_n >= 150) || (d->gps_invalid_n >= 250))
 	{
 		new_state = PROBLEM;
 	}
