@@ -9,7 +9,8 @@ struct ldr_snapshot
 	bool valid;
 	int64_t uptime_ms;
 	uint8_t percentage;
-	uint8_t brightness;
+	bool out_of_range;
+	bool calibrated;
 };
 
 int ldr_init(void);
