@@ -45,6 +45,8 @@ size_t test_report_format(
 	const struct ldr_snapshot *ldr,
 	const struct temp_hum_snapshot *env);
 
+size_t stats_report_format(char *buf, size_t len, const Stats_t *stats);
+
 size_t simu_report_format(
 	char *buf,
 	size_t len,
