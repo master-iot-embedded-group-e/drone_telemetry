@@ -94,9 +94,9 @@ static void get_att(att_deg_t *att, const gyro_dps_t *gyro,
                        const accel_ms2_t *accel, float dt_s)
 {
         ARG_UNUSED(accel);
-        att->roll += (gyro->x - gyro_bias.x)* dt_s;
-        att->pitch += (gyro->y - gyro_bias.y)* dt_s;
-        att->yaw += (gyro->z - gyro_bias.z)* dt_s;
+        att->roll += gyro->x * dt_s;
+        att->pitch += gyro->y * dt_s;
+        att->yaw += gyro->z * dt_s;
 }
 #elif ATT_METHOD == ATT_METHOD_PROJECTION
 static void get_att(att_deg_t *att, const gyro_dps_t *gyro,
@@ -106,7 +106,7 @@ static void get_att(att_deg_t *att, const gyro_dps_t *gyro,
         att->roll = atan2f(accel->y, accel->z) * rad2deg;
         att->pitch = atan2f(-accel->x,
                             sqrtf(accel->y * accel->y + accel->z * accel->z)) * rad2deg;
-        att->yaw += (gyro->z - gyro_bias.z) * dt_s;
+        att->yaw += gyro->z * dt_s;
 }
 #endif
 
@@ -178,6 +178,11 @@ static void imu_thread(void *p1, void *p2, void *p3)
 			k_event_post(&e_inputs, EV_IMU);
 			continue;
 		}
+
+		// Remove the bias once
+		gyro.x -= gyro_bias.x;
+		gyro.y -= gyro_bias.y;
+		gyro.z -= gyro_bias.z;
 
 		if (have_prev)
 		{
