@@ -32,6 +32,7 @@ struct imu_snapshot
 	accel_ms2_t accel_ms2;
 	gyro_dps_t gyro_dps;
 	att_deg_t att_deg;
+	bool calibrated;
 };
 
 int imu_init(void);

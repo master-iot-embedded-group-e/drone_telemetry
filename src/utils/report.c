@@ -196,7 +196,7 @@ static uint16_t simu_flags(
 	{
 		flags |= SIMU_FLAG_LDR_INVALID;
 	}
-	if (!ldr->calibrated)
+	if (!ldr->calibrated || !imu->calibrated)
 	{
 		flags |= SIMU_FLAG_CALIBRATION;
 	}
