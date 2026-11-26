@@ -119,10 +119,6 @@ void fsm(Control_t *control)
 		}
 		break;
 	case NORMAL:
-		rgb_set_color((rgb_t){
-				.green = (control->drone.state == FLYING) || (control->drone.state == IDLE),
-				.red = (control->drone.state == PROBLEM) || (control->drone.state == FLYING),
-				.blue = false});
 		control->loop_period = NORMAL_REPORT_PERIOD_MS;
 		if (control->event_bits & EV_TICK)
 		{
@@ -235,14 +231,20 @@ static void drone(Control_t *control)
 	}
 	d->state = new_state;
 
-	// Evaluate outputs
+	if (control->state != NORMAL)
+	{
+		return;
+	}
 	switch ((uint8_t)d->state)
 	{
 	case IDLE:
+		rgb_set_color((rgb_t){.green = true});
 		break;
 	case FLYING:
+		rgb_set_color((rgb_t){.red = true, .green = true}); // yellow
 		break;
 	case PROBLEM:
+		rgb_set_color((rgb_t){.red = true});
 		break;
 	default:
 		LOG_WRN("Unexpected drone state: %d", (uint8_t)d->state);
