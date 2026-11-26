@@ -13,6 +13,7 @@ extern struct k_event e_enable_devices;
 
 #define EV_BUTTON BIT(0)
 #define EV_TICK BIT(1)
+#define EV_IMU BIT(2) // new IMU sample (50 Hz), feeds the drone state
 extern struct k_event e_inputs;
 
 #endif /* INTERFACE_H */

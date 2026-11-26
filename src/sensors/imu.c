@@ -175,6 +175,7 @@ static void imu_thread(void *p1, void *p2, void *p3)
 				NULL
 			);
 			LOG_ERR("read failed: %d", err);
+			k_event_post(&e_inputs, EV_IMU);
 			continue;
 		}
 
@@ -194,6 +195,7 @@ static void imu_thread(void *p1, void *p2, void *p3)
 			&gyro,
 			&att
 		);
+		k_event_post(&e_inputs, EV_IMU);
 
 		// TODO(board check): remove. At rest |a| should be close to 9.81 m/s2.
 		if (++n % (1000 / IMU_PERIOD_MS) == 0)

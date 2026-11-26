@@ -74,7 +74,7 @@ int main(void)
 	while (1)
 	{
 		// This is where the thread actually stops until new events
-		control.event_bits = k_event_wait_safe(&e_inputs, EV_BUTTON | EV_TICK, false, K_FOREVER);
+		control.event_bits = k_event_wait_safe(&e_inputs, EV_BUTTON | EV_TICK | EV_IMU, false, K_FOREVER);
 		if (control.event_bits){
 			fsm(&control);
 		}
