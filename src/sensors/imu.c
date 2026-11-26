@@ -16,6 +16,7 @@
 #define ATT_METHOD_PROJECTION 2
 #define ATT_METHOD ATT_METHOD_GYRO
 #define BIAS_SAMPLES  100               /* 100 x 20 ms = 2 s at rest */
+#define IMU_REINIT_FAILS 50             /* 50 x 20 ms = 1 s of failed reads */
 
 LOG_MODULE_REGISTER(imu, APP_LOG_LEVEL);
 
@@ -138,6 +139,18 @@ static int gyro_bias_estimate(gyro_dps_t *bias)
         return 0;
 }
 
+static int imu_reinit(void)
+{
+	int err = device_deinit(mpu6050);
+
+	if (err == 0)
+	{
+		err = device_init(mpu6050);
+	}
+	LOG_WRN("re-init: %d", err);
+	return err;
+}
+
 static void imu_thread(void *p1, void *p2, void *p3)
 {
 	accel_ms2_t accel;
@@ -146,6 +159,7 @@ static void imu_thread(void *p1, void *p2, void *p3)
 	int64_t prev_ticks = 0;
 	bool have_prev = false;
 	uint32_t n = 0;
+	uint32_t fails = 0;
 	float delta_time_s = 0;
 	int64_t uptime_ms = 0;
 
@@ -176,8 +190,15 @@ static void imu_thread(void *p1, void *p2, void *p3)
 			);
 			LOG_ERR("read failed: %d", err);
 			k_event_post(&e_inputs, EV_IMU);
+			fails++;
+			if (fails >= IMU_REINIT_FAILS)
+			{
+				imu_reinit();
+				fails = 0;
+			}
 			continue;
 		}
+		fails = 0;
 
 		// Remove the bias once
 		gyro.x -= gyro_bias.x;
@@ -212,18 +233,20 @@ static void imu_thread(void *p1, void *p2, void *p3)
 	}
 }
 
-// Defined stopped (K_TICKS_FOREVER); imu_init() starts it once the device is ready.
+// Defined stopped (K_TICKS_FOREVER); imu_init() starts it.
 K_THREAD_DEFINE(imu_thread_id, 1024, imu_thread, NULL, NULL, NULL, PRIORITY, 0,
 		K_TICKS_FOREVER);
 
 int imu_init(void)
 {
+	int err = 0;
+
 	if (!device_is_ready(mpu6050))
 	{
 		LOG_ERR("MPU6050 not ready");
-		return -ENODEV;
+		err = -ENODEV;
 	}
 
 	k_thread_start(imu_thread_id);
-	return 0;
+	return err;
 }
