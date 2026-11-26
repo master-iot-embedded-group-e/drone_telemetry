@@ -15,7 +15,8 @@ FAKE_VOID_FUNC(gps_snapshot_get, struct gps_snapshot *);
 FAKE_VOID_FUNC(imu_snapshot_get, struct imu_snapshot *);
 FAKE_VOID_FUNC(ldr_snapshot_get, struct ldr_snapshot *);
 FAKE_VOID_FUNC(temp_hum_snapshot_get, struct temp_hum_snapshot *);
-FAKE_VALUE_FUNC(size_t, test_report_format, char *, size_t, const struct gps_snapshot *,
+FAKE_VALUE_FUNC(size_t, test_report_format, char *, size_t, const char *, const char *,
+                const struct gps_snapshot *,
                 const struct imu_snapshot *, const struct ldr_snapshot *,
                 const struct temp_hum_snapshot *);
 FAKE_VALUE_FUNC(size_t, simu_report_format, char *, size_t, const struct simu_meta *,

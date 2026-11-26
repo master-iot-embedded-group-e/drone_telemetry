@@ -90,6 +90,8 @@ static size_t append_env(char *buf, size_t len, size_t pos, const struct temp_hu
 size_t test_report_format(
 	char *buf,
 	size_t len,
+	const char *mode,
+	const char *status,
 	const struct gps_snapshot *gps,
 	const struct imu_snapshot *imu,
 	const struct ldr_snapshot *ldr,
@@ -97,12 +99,12 @@ size_t test_report_format(
 {
 	size_t pos = 0;
 
-	pos = append(buf, len, pos, "MODE: TEST\n");
+	pos = append(buf, len, pos, "MODE: %s\n", mode);
 	pos = append_gps(buf, len, pos, gps);
 	pos = append_imu(buf, len, pos, imu);
 	pos = append_light(buf, len, pos, ldr);
 	pos = append_env(buf, len, pos, env);
-	pos = append(buf, len, pos, "STATUS: n/a\n");
+	pos = append(buf, len, pos, "STATUS: %s\n", status);
 
 	return pos;
 }

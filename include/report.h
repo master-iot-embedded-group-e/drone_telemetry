@@ -38,6 +38,8 @@ struct simu_meta
 size_t test_report_format(
 	char *buf,
 	size_t len,
+	const char *mode,
+	const char *status,
 	const struct gps_snapshot *gps,
 	const struct imu_snapshot *imu,
 	const struct ldr_snapshot *ldr,

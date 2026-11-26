@@ -48,10 +48,10 @@ ZTEST(test_report, test_spec_example)
 		"ATT: roll=+002.40 deg pitch=-001.10 deg yaw=+045.00 deg\n"
 		"LIGHT: 073.0 %\n"
 		"ENV: temp=+024.6 C hum=045.2 %\n"
-		"STATUS: n/a\n";
+		"STATUS: FLYING\n";
 	char buf[TEST_REPORT_MAX_LEN];
 
-	size_t n = test_report_format(buf, sizeof(buf), &gps_spec, &imu_spec, &ldr_spec, &env_spec);
+	size_t n = test_report_format(buf, sizeof(buf), "TEST", "FLYING", &gps_spec, &imu_spec, &ldr_spec, &env_spec);
 
 	zassert_equal(n, strlen(expected));
 	zassert_str_equal(buf, expected);
@@ -67,10 +67,10 @@ ZTEST(test_report, test_all_invalid)
 		"ATT: n/a\n"
 		"LIGHT: n/a\n"
 		"ENV: n/a\n"
-		"STATUS: n/a\n";
+		"STATUS: IDLE\n";
 	char buf[TEST_REPORT_MAX_LEN];
 
-	test_report_format(buf, sizeof(buf), &gps_invalid, &imu_invalid, &ldr_invalid,
+	test_report_format(buf, sizeof(buf), "TEST", "IDLE", &gps_invalid, &imu_invalid, &ldr_invalid,
 			   &env_invalid);
 
 	zassert_str_equal(buf, expected);
@@ -84,7 +84,7 @@ ZTEST(test_report, test_southern_western_hemisphere)
 	gps.lat_udeg = -33868820;
 	gps.lon_udeg = 151209296;
 
-	test_report_format(buf, sizeof(buf), &gps, &imu_invalid, &ldr_invalid, &env_invalid);
+	test_report_format(buf, sizeof(buf), "TEST", "IDLE", &gps, &imu_invalid, &ldr_invalid, &env_invalid);
 
 	zassert_not_null(strstr(buf, "lat=-33.868820 lon=+151.209296 "));
 }
@@ -94,9 +94,9 @@ ZTEST(test_report, test_truncation)
 	char buf[32];
 	char full[TEST_REPORT_MAX_LEN];
 
-	size_t full_len = test_report_format(full, sizeof(full), &gps_spec, &imu_spec, &ldr_spec,
+	size_t full_len = test_report_format(full, sizeof(full), "TEST", "IDLE", &gps_spec, &imu_spec, &ldr_spec,
 					     &env_spec);
-	size_t n = test_report_format(buf, sizeof(buf), &gps_spec, &imu_spec, &ldr_spec,
+	size_t n = test_report_format(buf, sizeof(buf), "TEST", "IDLE", &gps_spec, &imu_spec, &ldr_spec,
 				      &env_spec);
 
 	zassert_equal(n, full_len);

@@ -22,7 +22,7 @@ const char *state_string[5] = {"RESERVED", "TEST", "NORMAL", "SIMU", "ADVANCED"}
 static const char *drone_string[4] = {"RESERVED", "IDLE", "FLYING", "PROBLEM"};
 static void drone(Control_t *control);
 
-static void test_report_print(void)
+static void test_report_print(const Control_t *control)
 {
 	static char buf[TEST_REPORT_MAX_LEN];
 	struct gps_snapshot gps;
@@ -35,7 +35,8 @@ static void test_report_print(void)
 	ldr_snapshot_get(&ldr);
 	temp_hum_snapshot_get(&env);
 
-	size_t n = test_report_format(buf, sizeof(buf), &gps, &imu, &ldr, &env);
+	size_t n = test_report_format(buf, sizeof(buf), state_string[control->state],
+				      drone_string[control->drone.state], &gps, &imu, &ldr, &env);
 	if (n >= sizeof(buf))
 	{
 		LOG_WRN("test report truncated: %zu B", n);
@@ -43,7 +44,7 @@ static void test_report_print(void)
 	printk("%s\n", buf);
 }
 
-static void simu_report_print(Drone_State_t drone)
+static void simu_report_print(const Drone_t *drone)
 {
 	static char buf[SIMU_FRAME_BUF_LEN];
 	static uint16_t seq;
@@ -60,8 +61,9 @@ static void simu_report_print(Drone_State_t drone)
 	const struct simu_meta meta = {
 		.seq = seq++,
 		.tms = (uint32_t)k_uptime_get(),
-		.drone = drone,
-		.flags = SIMU_FLAG_INERTIAL_ONLY | SIMU_FLAG_YAW_UNRELIABLE,
+		.drone = drone->state,
+		.flags = SIMU_FLAG_INERTIAL_ONLY | SIMU_FLAG_YAW_UNRELIABLE |
+			 (drone->crash ? SIMU_FLAG_IMPACT : 0),
 	};
 
 	size_t n = simu_report_format(buf, sizeof(buf), &meta, &gps, &imu, &ldr, &env);
@@ -113,7 +115,7 @@ void fsm(Control_t *control)
 		control->loop_period = TEST_REPORT_PERIOD_MS;
 		if (control->event_bits & EV_TICK)
 		{
-			test_report_print();
+			test_report_print(control);
 		}
 		break;
 	case NORMAL:
@@ -124,7 +126,7 @@ void fsm(Control_t *control)
 		control->loop_period = NORMAL_REPORT_PERIOD_MS;
 		if (control->event_bits & EV_TICK)
 		{
-			test_report_print();
+			test_report_print(control);
 		}
 		break;
 
@@ -133,7 +135,7 @@ void fsm(Control_t *control)
 		rgb_set_color((rgb_t){.red = true, .green = true, .blue = true});
 		if (control->event_bits & EV_TICK)
 		{
-			simu_report_print(control->drone.state);
+			simu_report_print(&control->drone);
 		}
 		break;
 
