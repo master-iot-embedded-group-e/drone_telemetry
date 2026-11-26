@@ -69,9 +69,9 @@ It describes a **common-cathode** RGB LED.
 # Common-cathode RGB LED (default)
 west build --sysbuild -p auto -b nucleo_wl55jc . -d build
 
-# Common-anode RGB LED: add the extra overlay
+# Carlos board (common-anode RGB LED, LDR calibration): add the extra overlay
 west build --sysbuild -p auto -b nucleo_wl55jc . -d build -- \
-    -DEXTRA_DTC_OVERLAY_FILE=boards/common_anode.overlay
+    -DEXTRA_DTC_OVERLAY_FILE=boards/carlos.overlay
 
 # Flash
 west flash -d build -r openocd --cmd-pre-init "reset_config srst_only srst_nogate connect_assert_srst"
@@ -97,9 +97,12 @@ Powered through a GPIO pin so it is only energized while a measurement is being 
 | `+` | D2 |
 | `S` | A0 |
 
-The ADC uses 12-bit resolution, so the raw value goes from 0 to 4095. The percentage is computed
-against the full-scale range, `raw * 100 / 4095`, and then inverted (`100 - %`) so that a higher
-value means more light.
+The ADC uses 12-bit resolution, so the raw value goes from 0 to 4095. The light percentage is a
+linear interpolation between two calibration points measured on each board, `ldr-dark-raw` (0 %)
+and `ldr-bright-raw` (100 %) in the `/zephyr,user` node of the board overlay:
+`% = (raw - dark) * 100 / (bright - dark)`, clamped to 0-100. A reading outside the calibrated
+range is clamped and raises SIMU flag bit 2. Without calibration points the full scale (0-4095) is
+used and SIMU flag bit 5 (calibration pending) is raised.
 
 ### RGB
 
@@ -119,7 +122,8 @@ The answer is the devicetree. The application code only sets a LED *active* or *
 GPIO flags in the overlay:
 
 - `boards/nucleo_wl55jc.overlay`: `GPIO_ACTIVE_HIGH` (common cathode).
-- `boards/common_anode.overlay`: overrides the three LED pins with `GPIO_ACTIVE_LOW`.
+- `boards/carlos.overlay`: overrides the three LED pins with `GPIO_ACTIVE_LOW`, and adds the LDR
+  calibration of that board.
 
 The second overlay is added with [EXTRA_DTC_OVERLAY_FILE](https://github.com/zephyrproject-rtos/zephyr/blob/v4.4.2/doc/build/dts/howtos.rst?plain=1#L220-L320), so each member only changes the build command (see [Build and flash](#build-and-flash)). The same source code drives both LEDs.
 

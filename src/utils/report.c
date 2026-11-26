@@ -192,9 +192,13 @@ static uint16_t simu_flags(
 	{
 		flags |= SIMU_FLAG_GPS_INVALID;
 	}
-	if (!ldr->valid)
+	if (!ldr->valid || ldr->out_of_range)
 	{
 		flags |= SIMU_FLAG_LDR_INVALID;
+	}
+	if (!ldr->calibrated || !imu->calibrated)
+	{
+		flags |= SIMU_FLAG_CALIBRATION;
 	}
 	if (!env->valid)
 	{

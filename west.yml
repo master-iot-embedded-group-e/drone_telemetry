@@ -24,5 +24,5 @@ manifest:
       path: modules/pa6h-gps
     - name: zephyr-mpu6050-module
       remote: Omarpparada
-      revision: v0.2.0
+      revision: v0.3.0
       path: modules/mpu6050

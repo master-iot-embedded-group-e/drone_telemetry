@@ -21,10 +21,13 @@
  */
 #define LDR_ALWAYS_ON 0
 
+#define LDR_DARK_RAW DT_PROP_OR(DT_PATH(zephyr_user), ldr_dark_raw, 0)
+#define LDR_BRIGHT_RAW DT_PROP_OR(DT_PATH(zephyr_user), ldr_bright_raw, (1 << ADC_RESOLUTION) - 1)
+
 LOG_MODULE_REGISTER(ldr, APP_LOG_LEVEL);
 
 // Shared with readers only through imu_snapshot_get().
-static struct ldr_snapshot snapshot;
+static struct ldr_snapshot snapshot = {.calibrated = DT_NODE_HAS_PROP(DT_PATH(zephyr_user), ldr_dark_raw)};
 static K_MUTEX_DEFINE(snapshot_lock);
 
 static const struct adc_dt_spec ldr =
@@ -111,9 +114,9 @@ int ldr_init(void)
     return 0;
 }
 
-static uint8_t raw_to_percentage(uint16_t raw)
+static int32_t raw_to_percentage(uint16_t raw)
 {
-    return (raw * 100) / ((1 << ADC_RESOLUTION) - 1);
+    return ((int32_t)raw - LDR_DARK_RAW) * 100 / (LDR_BRIGHT_RAW - LDR_DARK_RAW);
 }
 
 void ldr_snapshot_get(struct ldr_snapshot *out)
@@ -127,13 +130,13 @@ static void ldr_snapshot_set(
 	bool valid,
 	int64_t *uptime_ms,
     uint8_t *percentage,
-    uint8_t *brightness)
+    bool out_of_range)
 {
 	k_mutex_lock(&snapshot_lock, K_FOREVER);
 	snapshot.valid = valid;
 	if (NULL != uptime_ms) snapshot.uptime_ms = *uptime_ms;
 	if (NULL != percentage) snapshot.percentage = *percentage;
-	if (NULL != brightness) snapshot.brightness = *brightness;
+	snapshot.out_of_range = out_of_range;
 	k_mutex_unlock(&snapshot_lock);
 }
 
@@ -177,16 +180,16 @@ int ldr_read(void)
 
 
 	int64_t uptime_ms = k_ticks_to_ms_floor64(k_uptime_ticks());
-    uint8_t percentage = raw_to_percentage(sample);
-    uint8_t brightness = 100 - percentage;
-    
+    int32_t pct = raw_to_percentage(sample);
+    uint8_t percentage = CLAMP(pct, 0, 100);
+
     ldr_snapshot_set(
         true,
 		&uptime_ms,
         &percentage,
-        &brightness);
+        pct != percentage);
 
-    LOG_DBG("brightness %d", brightness);
+    LOG_DBG("raw %u -> %u %%", sample, percentage);
 
     return 0;
 }

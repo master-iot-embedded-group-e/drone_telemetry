@@ -168,6 +168,12 @@ static void imu_thread(void *p1, void *p2, void *p3)
 	{
 		LOG_WRN("calibration failed");
 	}
+	else
+	{
+		k_mutex_lock(&snapshot_lock, K_FOREVER);
+		snapshot.calibrated = true;
+		k_mutex_unlock(&snapshot_lock);
+	}
 	k_timer_start(&imu_timer, K_NO_WAIT, K_MSEC(IMU_PERIOD_MS));
 
 	while (1)
