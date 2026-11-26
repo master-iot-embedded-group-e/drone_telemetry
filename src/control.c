@@ -1,3 +1,4 @@
+#include <math.h>
 #include <zephyr/kernel.h>
 #include <zephyr/device.h>
 #include <zephyr/drivers/uart.h>
@@ -114,8 +115,8 @@ void fsm(Control_t *control)
 		break;
 	case NORMAL:
 		rgb_set_color((rgb_t){
-				.green = (control->drone == FLYING) || (control->drone == IDLE),
-				.red = (control->drone == PROBLEM) || (control->drone == FLYING),
+				.green = (control->drone.state == FLYING) || (control->drone.state == IDLE),
+				.red = (control->drone.state == PROBLEM) || (control->drone.state == FLYING),
 				.blue = false});
 		control->loop_period = NORMAL_REPORT_PERIOD_MS;
 		if (control->event_bits & EV_TICK)
@@ -129,7 +130,7 @@ void fsm(Control_t *control)
 		rgb_set_color((rgb_t){.red = true, .green = true, .blue = true});
 		if (control->event_bits & EV_TICK)
 		{
-			simu_report_print(control->drone);
+			simu_report_print(control->drone.state);
 		}
 		break;
 
@@ -155,17 +156,20 @@ static void drone(Drone_State_t *state)
 	{
 	}
 	*state = new_state;
+	Drone_t *d = &control->drone;
 	struct imu_snapshot imu;
 
 	imu_snapshot_get(&imu);
 
+	// Inputs evaluation
+	d->invalid_n = debounce_count(d->invalid_n, !imu.valid);
 	if (imu.valid)
 	{
 		// |a| -> mod of acceleration. Meaning:
 		// G (9,81 ms2) means idle (reposo)
 		// <- G -> moves arround G means that is moving somewhat
 		// 0G means free fall 
-		// > 2G means a crash.
+		// > 3G (30 m/s2) means a crash.
 		//
 		// |g| -> mod of gyro. Meaning:
 		// How fast the drone rotates.
@@ -181,30 +185,30 @@ static void drone(Drone_State_t *state)
 		bool tilted = (fabsf(imu.att_deg.roll) > 60.0f) ||
 			      (fabsf(imu.att_deg.pitch) > 60.0f);
 
+		d->active_n = debounce_count(d->active_n, active);
+		d->inactive_n = debounce_count(d->inactive_n, !active);
+		d->freefall_n = debounce_count(d->freefall_n, acc < 3.0f);
+		d->tilted_n = debounce_count(d->tilted_n, tilted);
 	}
+	else
+	{
+		// No data, no evidence of motion or rest.
+		d->active_n = 0;
+		d->inactive_n = 0;
+	}
+
+
 	// Evaluate outputs
-	switch ((uint8_t)*state)
+	switch ((uint8_t)d->state)
 	{
 	case IDLE:
 		break;
 	case FLYING:
 		break;
-
 	case PROBLEM:
 		break;
-
-
 	default:
-		LOG_WRN("Unexpected state: %d", (uint8_t)*state);
+		LOG_WRN("Unexpected drone state: %d", (uint8_t)d->state);
 		break;
 	}
 }
-// |a| -> mod of acceleration. Meaning:
-// G (9,81 ms2) means idle (reposo)
-// <- G -> moves arround G means that is moving somewhat
-// 0G means free fall 
-// > 2G means a crash.
-//
-// |g| -> mod of gyro. Meaning:
-// How fast the drone rotates.
-// idle should give 0 º/s
