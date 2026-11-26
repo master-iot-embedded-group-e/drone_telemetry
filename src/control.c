@@ -96,7 +96,10 @@ void fsm(Control_t *control)
 	}
 	control->state = new_state;
 
-	drone(&control->drone);
+	if (control->event_bits & EV_IMU)
+	{
+		drone(control);
+	}
 
 	// Evaluate outputs
 	switch ((uint8_t)control->state)
