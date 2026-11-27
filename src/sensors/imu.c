@@ -16,6 +16,9 @@
 #define ATT_METHOD_PROJECTION 2
 #define ATT_METHOD ATT_METHOD_GYRO
 #define BIAS_SAMPLES  100               /* 100 x 20 ms = 2 s at rest */
+#define GRAVITY_MS2 9.81f
+#define STILL_ACC_MS2 0.5f
+#define STILL_RATE_DPS 10.0f
 #define IMU_REINIT_FAILS 50             /* 50 x 20 ms = 1 s of failed reads */
 
 LOG_MODULE_REGISTER(imu, APP_LOG_LEVEL);
@@ -118,6 +121,37 @@ static void get_att(att_deg_t *att, const gyro_dps_t *gyro,
         att->yaw += gyro->z * dt_s;
 }
 #endif
+
+static void get_nav(pos_m_t *pos, vel_ms_t *vel, const accel_ms2_t *f,
+		    float acc, float rate, const att_deg_t *att, float dt_s)
+{
+	const float deg2rad = 3.14159265f / 180.0f;
+
+	if ((fabsf(acc - GRAVITY_MS2) < STILL_ACC_MS2) && (rate < STILL_RATE_DPS))
+	{
+		*vel = (vel_ms_t){0};
+	}
+	else
+	{
+		float sr = sinf(att->roll * deg2rad);
+		float cr = cosf(att->roll * deg2rad);
+		float sp = sinf(att->pitch * deg2rad);
+		float cp = cosf(att->pitch * deg2rad);
+		float sy = sinf(att->yaw * deg2rad);
+		float cy = cosf(att->yaw * deg2rad);
+
+		float ax = cy * cp * f->x + (cy * sp * sr - sy * cr) * f->y + (cy * sp * cr + sy * sr) * f->z;
+		float ay = sy * cp * f->x + (sy * sp * sr + cy * cr) * f->y + (sy * sp * cr - cy * sr) * f->z;
+		float az = -sp * f->x + cp * sr * f->y + cp * cr * f->z - GRAVITY_MS2;
+
+		vel->x += ax * dt_s;
+		vel->y += ay * dt_s;
+		vel->z += az * dt_s;
+	}
+	pos->x += vel->x * dt_s;
+	pos->y += vel->y * dt_s;
+	pos->z += vel->z * dt_s;
+}
 
 static int gyro_bias_estimate(gyro_dps_t *bias)
 {
@@ -232,6 +266,7 @@ static void imu_thread(void *p1, void *p2, void *p3)
 		{
 			delta_time_s = (float)(now_ticks - prev_ticks) / CONFIG_SYS_CLOCK_TICKS_PER_SEC;
 			get_att(&att, &gyro, &accel, delta_time_s);
+			get_nav(&pos, &vel, &accel, acc_norm, rate_norm, &att, delta_time_s);
 
 		}
 		prev_ticks = now_ticks;
