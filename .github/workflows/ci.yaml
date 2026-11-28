@@ -65,7 +65,9 @@ jobs:
         run: |
           mkdir -p firmware
           cp build/mcuboot/zephyr/zephyr.hex "firmware/bootloader-$VERSION.hex"
+          cp build/mcuboot/zephyr/zephyr.bin "firmware/bootloader-$VERSION.bin"
           cp build/drone_telemetry/zephyr/zephyr.signed.hex "firmware/drone_telemetry-$VERSION.signed.hex"
+          cp build/drone_telemetry/zephyr/zephyr.signed.bin "firmware/drone_telemetry-$VERSION.signed.bin"
 
       - name: Upload firmware
         uses: actions/upload-artifact@v7.0.2
