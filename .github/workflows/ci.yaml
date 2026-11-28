@@ -136,6 +136,6 @@ jobs:
         run: gh release upload "v$VERSION" firmware/* --repo "$GITHUB_REPOSITORY" --clobber
 
       - name: Delete build artifacts
-        uses: actions/delete-artifact@v6.0.0
+        uses: geekyeggo/delete-artifact@v6.0.0
         with:
           name: firmware-${{ needs.get-version.outputs.current_version }}
