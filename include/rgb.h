@@ -25,4 +25,6 @@ int rgb_set(rgb_t color);
 /* Drive the LED only if color differs from the last colour set. */
 int rgb_set_color(rgb_t color);
 
+int rgb_blink(rgb_t color, uint32_t period_ms, uint32_t duration_ms);
+
 #endif /* RGB_H */
