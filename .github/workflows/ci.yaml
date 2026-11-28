@@ -53,11 +53,17 @@ jobs:
         uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
-        
+      
+      - name: Setup dependencies and project
+        uses: ./.github/actions/setup-deps
+        with:
+          WORKING_DIRECTORY: .
+          PYTHON_VERSION: ${{ env.PYTHON_VERSION }}
+          
       - name: Build firmware
         uses: ./.github/actions/build
         with:
-          WORKING_DIRECTORY: drone_telemetry
+          WORKING_DIRECTORY: .
           MCUBOOT_SIGNING_KEY: ${{ secrets.MCUBOOT_SIGNING_KEY }}
 
       - name: Upload bootloader

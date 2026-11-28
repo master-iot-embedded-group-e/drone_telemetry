@@ -1,0 +1,28 @@
+name: 'Build and sign'
+
+description: 'Builds and signs the firmware'
+
+inputs:
+  WORKING_DIRECTORY:
+    description: 'Path to the working directory (e.g., drone_telemetry)'
+    required: true
+    type: string
+  MCUBOOT_SIGNING_KEY:
+    description: 'MCUBOOT signing key'
+    required: true
+    type: string
+
+runs:
+  using: "composite"
+  steps:
+    - name: Write MCUboot signing key
+      working-directory: ${{ inputs.WORKING_DIRECTORY }}
+      env:
+        SIGNING_KEY: ${{ inputs.MCUBOOT_SIGNING_KEY }}
+      run: |
+        printf '%s\n' "$SIGNING_KEY" > "../root-ec-p256.pem"
+        chmod 600 "../root-ec-p256.pem"
+
+    - name: Build firmware
+      working-directory: ${{ inputs.WORKING_DIRECTORY }}
+      run: west build -b nucleo_wl55jc -d build/firmware .
