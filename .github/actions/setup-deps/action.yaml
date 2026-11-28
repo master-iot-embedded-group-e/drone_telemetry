@@ -1,0 +1,26 @@
+name: 'Setup dependencies and project'
+
+description: 'Sets up dependencies and the Zephyr project for the firmware'
+
+inputs:
+  WORKING_DIRECTORY:
+    description: 'Path to the working directory (e.g., drone_telemetry)'
+    required: true
+    type: string
+  PYTHON_VERSION:
+    description: 'Version of Python to set up'
+    required: true
+    type: string
+
+runs:
+  using: "composite"
+  steps:
+    - name: Set up Python
+      uses: actions/setup-python@v7.1.0
+      with:
+        python-version: ${{ inputs.PYTHON_VERSION }}
+
+    - name: Setup Zephyr project
+      uses: zephyrproject-rtos/action-zephyr-setup@v1.0.16
+      with:
+        app-path: ${{ inputs.WORKING_DIRECTORY }}

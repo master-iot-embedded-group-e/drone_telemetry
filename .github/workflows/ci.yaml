@@ -1,0 +1,140 @@
+name: Drone Telemetry CI
+
+on:
+  push:
+    branches:
+      - main
+
+env:
+  VERSION_FILE: VERSION
+  GITHUB_USER: ${{ github.actor }}
+  GITHUB_EMAIL: ${{ github.actor }}@users.noreply.github.com
+  NODE_VERSION: 26
+  PYTHON_VERSION: "3.12"
+
+concurrency:
+  group: drone-telemetry-ci
+  cancel-in-progress: false
+  
+jobs:
+  get-version:
+    name: Get Version
+    runs-on: ubuntu-24.04
+    outputs:
+      current_version: ${{ steps.get-version.outputs.current_version }}
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Get version
+        id: get-version
+        uses: ./.github/actions/get-version
+        with:
+          VERSION_FILE: ${{ env.VERSION_FILE }}
+
+  build:
+    name: Build 
+    needs: get-version
+    runs-on: ubuntu-24.04
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      
+      - name: Setup dependencies and project
+        uses: ./.github/actions/setup-deps
+        with:
+          WORKING_DIRECTORY: .
+          PYTHON_VERSION: ${{ env.PYTHON_VERSION }}
+
+      - name: Build firmware
+        uses: ./.github/actions/build-firmware
+        with:
+          WORKING_DIRECTORY: .
+          MCUBOOT_SIGNING_KEY: ${{ secrets.MCUBOOT_SIGNING_KEY }}
+
+      - name: Stage firmware
+        env:
+          VERSION: ${{ needs.get-version.outputs.current_version }}
+        run: |
+          mkdir -p firmware
+          cp build/firmware/mcuboot/zephyr/zephyr.hex "firmware/bootloader-$VERSION.hex"
+          cp build/firmware/drone_telemetry/zephyr/zephyr.signed.hex "firmware/drone_telemetry-$VERSION.signed.hex"
+
+      - name: Upload firmware
+        uses: actions/upload-artifact@v4
+        with:
+          name: firmware-${{ needs.get-version.outputs.current_version }}
+          path: firmware/
+          if-no-files-found: error
+          
+  create-tag:
+    name: Create Git Tag if not exists
+    runs-on: ubuntu-24.04
+    needs: [get-version, build]
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+          token: ${{ secrets.TOKEN_GITHUB }}
+          fetch-depth: 0
+
+      - name: Create tag
+        env:
+          VERSION: ${{ needs.get-version.outputs.current_version }}
+          GITHUB_USER: ${{ env.GITHUB_USER }}
+          GITHUB_EMAIL: ${{ env.GITHUB_EMAIL }}
+        run: |
+          git config user.name $GITHUB_USER
+          git config user.email $GITHUB_EMAIL
+          if ! git rev-parse "v$VERSION" >/dev/null 2>&1; then
+            git tag -a "v$VERSION" -m "Release version $VERSION"
+            git push origin "v$VERSION"
+          fi
+
+  release:
+    name: Publish firmware release
+    runs-on: ubuntu-24.04
+    needs: [get-version, create-tag]
+    permissions:
+      contents: write
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GITHUB_TOKEN: ${{ github.token }}
+      VERSION: ${{ needs.get-version.outputs.current_version }}
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set node
+        uses: actions/setup-node@v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Generate changelog and create release
+        run: npx changelogithub@15.0.5
+
+      - name: Download firmware
+        uses: actions/download-artifact@v4
+        with:
+          name: firmware-${{ needs.get-version.outputs.current_version }}
+          path: firmware
+
+      - name: Upload firmware to release
+        run: gh release upload "v$VERSION" firmware/* --repo "$GITHUB_REPOSITORY" --clobber
+
+      - name: Delete build artifacts
+        uses: actions/delete-artifact@v5
+        with:
+          name: firmware-${{ needs.get-version.outputs.current_version }}
