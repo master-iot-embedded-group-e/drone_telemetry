@@ -33,7 +33,6 @@ jobs:
       - name: Checkout repo
         uses: actions/checkout@v7.0.1
         with:
-          path: drone_telemetry
           persist-credentials: false
 
       - name: Get version
@@ -53,7 +52,6 @@ jobs:
       - name: Checkout repo
         uses: actions/checkout@v7.0.1
         with:
-          path: drone_telemetry
           persist-credentials: false
         
       - name: Build firmware
@@ -84,7 +82,6 @@ jobs:
       - name: Checkout repo
         uses: actions/checkout@v7.0.1
         with:
-          path: drone_telemetry
           persist-credentials: false
           token: ${{ secrets.TOKEN_GITHUB }}
           fetch-depth: 0
