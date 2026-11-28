@@ -7,9 +7,6 @@ on:
       - '**.md'
   workflow_dispatch:
 
-secrets:
-  MCUBOOT_SIGNING_KEY: ${{ secrets.MCUBOOT_SIGNING_KEY }}
-
 env:
   PYTHON_VERSION: 3.12
 
