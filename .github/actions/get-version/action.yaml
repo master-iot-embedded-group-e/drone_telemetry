@@ -1,0 +1,59 @@
+name: 'Get version from file'
+
+description: 'Get the current version from a specified file'
+
+inputs:
+  VERSION_FILE:
+    description: 'Path to the version file (e.g., package.json, project/version, etc.)'
+    required: true
+    type: string
+
+outputs:
+  current_version:
+    description: 'The current version extracted from the specified file (MAJOR.MINOR.PATCHLEVEL+TWEAK, like Zephyr APP_VERSION_TWEAK_STRING)'
+    value: ${{ steps.get-version.outputs.current_version }}
+  extended_version:
+    description: 'The extended version including EXTRAVERSION (MAJOR.MINOR.PATCHLEVEL-EXTRAVERSION+TWEAK, like Zephyr APP_VERSION_EXTENDED_STRING)'
+    value: ${{ steps.get-version.outputs.extended_version }}
+
+runs:
+  using: "composite"
+  steps:
+    - name: Get version
+      id: get-version
+      shell: bash
+      env:
+        VERSION_FILE: ${{ inputs.VERSION_FILE }}
+      run: |
+        if [[ ! -f "$VERSION_FILE" ]]; then
+          echo "Version file not found: $VERSION_FILE"
+          exit 1
+        fi
+        get_value() {
+          awk -F'=' -v k="$1" '
+            { key = $1; gsub(/[[:space:]]/, "", key) }
+            key == k { val = $2; gsub(/[[:space:]\r]/, "", val); print val; exit }
+          ' "$VERSION_FILE"
+        }
+        MAJOR=$(get_value VERSION_MAJOR)
+        MINOR=$(get_value VERSION_MINOR)
+        PATCHLEVEL=$(get_value PATCHLEVEL)
+        TWEAK=$(get_value VERSION_TWEAK)
+        if [[ -z "$MAJOR" || -z "$MINOR" || -z "$PATCHLEVEL" || -z "$TWEAK" ]]; then
+          echo "Failed to extract version from $VERSION_FILE"
+          exit 1
+        fi
+        CURRENT_VERSION="$MAJOR.$MINOR.$PATCHLEVEL+$TWEAK"
+        EXTRAVERSION=$(get_value EXTRAVERSION)
+        if [[ "$EXTRAVERSION" == "." ]]; then
+          EXTRAVERSION=""
+        fi
+        EXTENDED_VERSION="$MAJOR.$MINOR.$PATCHLEVEL"
+        if [[ -n "$EXTRAVERSION" ]]; then
+          EXTENDED_VERSION="$EXTENDED_VERSION-$EXTRAVERSION"
+        fi
+        EXTENDED_VERSION="$EXTENDED_VERSION+$TWEAK"
+        echo "Current version: $CURRENT_VERSION"
+        echo "Extended version: $EXTENDED_VERSION"
+        echo "current_version=$CURRENT_VERSION" >> $GITHUB_OUTPUT
+        echo "extended_version=$EXTENDED_VERSION" >> $GITHUB_OUTPUT

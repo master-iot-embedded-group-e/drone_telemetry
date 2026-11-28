@@ -1,0 +1,43 @@
+name: PR Checks
+description: Runs firmware build and ztest suites on pull requests
+
+on:
+  pull_request:
+    paths-ignore:
+      - '**.md'
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHON_VERSION: 3.12
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v7.0.1
+        with:
+          path: drone_telemetry
+          persist-credentials: false
+
+      - name: Setup dependencies and project
+        uses: ./.github/actions/setup-deps
+        with:
+          WORKING_DIRECTORY: drone_telemetry
+          PYTHON_VERSION: ${{ env.PYTHON_VERSION }}
+      
+      - name: Build firmware
+        uses: ./.github/actions/build
+        with:
+          WORKING_DIRECTORY: drone_telemetry
+
+      - name: Run ztest suites
+        working-directory: drone_telemetry
+        run: west twister -T tests --integration -v --inline-logs

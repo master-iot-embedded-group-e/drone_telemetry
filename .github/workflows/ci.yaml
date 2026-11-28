@@ -1,0 +1,143 @@
+name: Drone Telemetry CI
+
+on:
+  push:
+    branches:
+      - main
+
+secrets:
+  TOKEN_GITHUB:
+    description: Token used to checkout and push changes
+    required: true
+  MCUBOOT_SIGNING_KEY:
+    description: 'MCUBOOT signing key'
+    required: true
+
+env:
+  VERSION_FILE: drone_telemetry/VERSION
+  GITHUB_USER: ${{ github.actor }}
+  GITHUB_EMAIL: ${{ github.actor }}@users.noreply.github.com
+  NODE_VERSION: 26
+
+concurrency:
+  group: drone-telemetry-ci
+  cancel-in-progress: false
+  
+jobs:
+  get-version:
+    name: Get Version
+    runs-on: ubuntu-24.04
+    outputs:
+      current_version: ${{ steps.get-version.outputs.current_version }}
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v7.0.1
+        with:
+          path: drone_telemetry
+          persist-credentials: false
+
+      - name: Get version
+        id: get-version
+        uses: ./.github/actions/get-version
+        with:
+          VERSION_FILE: ${{ env.VERSION_FILE }}
+
+  build:
+    name: Build 
+    needs: get-version
+    runs-on: trustos-ref
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v7.0.1
+        with:
+          path: drone_telemetry
+          persist-credentials: false
+        
+      - name: Build firmware
+        uses: ./.github/actions/build
+        with:
+          WORKING_DIRECTORY: drone_telemetry
+          MCUBOOT_SIGNING_KEY: ${{ secrets.MCUBOOT_SIGNING_KEY }}
+
+      - name: Upload bootloader
+        uses: actions/upload-artifact@v4
+        with:
+          name: bootloader-${{ needs.get-version.outputs.current_version }}
+          path: drone_telemetry/build/mcuboot/zephyr/zephyr.signed.hex
+          if-no-files-found: error
+
+      - name: Upload signed image
+        uses: actions/upload-artifact@v4
+        with:
+          name: image-${{ needs.get-version.outputs.current_version }}
+          path: drone_telemetry/build/drone_telemetry/zephyr/zephyr.signed.hex
+          if-no-files-found: error
+          
+  create-tag:
+    name: Create Git Tag if not exists
+    runs-on: trustos-ref
+    needs: [get-version, build]
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v7.0.1
+        with:
+          path: drone_telemetry
+          persist-credentials: false
+          token: ${{ secrets.TOKEN_GITHUB }}
+          fetch-depth: 0
+
+      - name: Create tag
+        env:
+          VERSION: ${{ needs.get-version.outputs.current_version }}
+          GITHUB_USER: ${{ env.GITHUB_USER }}
+          GITHUB_EMAIL: ${{ env.GITHUB_EMAIL }}
+        run: |
+          git config user.name $GITHUB_USER
+          git config user.email $GITHUB_EMAIL
+          if ! git rev-parse "v$VERSION" >/dev/null 2>&1; then
+            git tag -a "v$VERSION" -m "Release version $VERSION"
+            git push origin "v$VERSION"
+          fi
+
+  release:
+    name: Publish firmware release
+    runs-on: ubuntu-24.04
+    needs: [get-version, create-tag]
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GITHUB_TOKEN: ${{ github.token }}
+      VERSION: ${{ needs.get-version.outputs.current_version }}
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set node
+        uses: actions/setup-node@v7.1.0
+        with:
+          node-version: ${{ NODE_VERSION }}
+
+      - name: Generate changelog and create release
+        run: npx changelogithub@15.0.5
+
+      - name: Download bootloader
+        uses: actions/download-artifact@v4
+        with:
+          name: bootloader-${{ needs.get-version.outputs.current_version }}
+          path: bootloader
+
+      - name: Download signed firmware
+        uses: actions/download-artifact@v4
+        with:
+          name: image-${{ needs.get-version.outputs.current_version }}
+          path: firmware
+
+      - name: Upload firmware to release
+        run: gh release upload "v$VERSION" firmware/* bootloader/* --repo "$GITHUB_REPOSITORY" --clobber
