@@ -27,7 +27,7 @@ runs:
     - name: Build firmware
       working-directory: ${{ inputs.WORKING_DIRECTORY }}
       shell: bash
-      run: west build -b nucleo_wl55jc -d build/firmware .
+      run: west build --sysbuild -p auto -b nucleo_wl55jc . -d build
 
     - name: Remove signing key
       if: always()
