@@ -68,7 +68,7 @@ jobs:
           cp build/drone_telemetry/zephyr/zephyr.signed.hex "firmware/drone_telemetry-$VERSION.signed.hex"
 
       - name: Upload firmware
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: firmware-${{ needs.get-version.outputs.current_version }}
           path: firmware/
@@ -78,12 +78,13 @@ jobs:
     name: Create Git Tag if not exists
     runs-on: ubuntu-24.04
     needs: [get-version, build]
+    permissions:
+      contents: write
     steps:
       - name: Checkout repo
         uses: actions/checkout@v7.0.1
         with:
-          persist-credentials: false
-          token: ${{ secrets.TOKEN_GITHUB }}
+          token: ${{ github.token }}
           fetch-depth: 0
 
       - name: Create tag
@@ -126,7 +127,7 @@ jobs:
         run: npx changelogithub@15.0.5
 
       - name: Download firmware
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8.0.2
         with:
           name: firmware-${{ needs.get-version.outputs.current_version }}
           path: firmware
@@ -135,6 +136,6 @@ jobs:
         run: gh release upload "v$VERSION" firmware/* --repo "$GITHUB_REPOSITORY" --clobber
 
       - name: Delete build artifacts
-        uses: actions/delete-artifact@v5
+        uses: actions/delete-artifact@v6.0.0
         with:
           name: firmware-${{ needs.get-version.outputs.current_version }}
