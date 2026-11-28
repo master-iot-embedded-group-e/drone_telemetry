@@ -7,12 +7,16 @@ on:
       - '**.md'
   workflow_dispatch:
 
+secrets:
+  MCUBOOT_SIGNING_KEY: ${{ secrets.MCUBOOT_SIGNING_KEY }}
+
+env:
+  PYTHON_VERSION: 3.12
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
-env:
-  PYTHON_VERSION: 3.12
 
 permissions:
   contents: read
@@ -29,12 +33,15 @@ jobs:
       - name: Setup dependencies and project
         uses: ./.github/actions/setup-deps
         with:
-          WORKING_DIRECTORY: drone_telemetry
+          WORKING_DIRECTORY: .
           PYTHON_VERSION: ${{ env.PYTHON_VERSION }}
       
       - name: Build firmware
-        uses: ./.github/actions/build
+        uses: ./.github/actions/build-firmware
+        with:
+          WORKING_DIRECTORY: .
+          MCUBOOT_SIGNING_KEY: ${{ secrets.MCUBOOT_SIGNING_KEY }}
 
       - name: Run ztest suites
-        working-directory: drone_telemetry
+        working-directory: .
         run: west twister -T tests --integration -v --inline-logs
