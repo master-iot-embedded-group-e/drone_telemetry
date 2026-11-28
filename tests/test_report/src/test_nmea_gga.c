@@ -29,6 +29,14 @@ static int split_and_parse(const char *nmea, struct gps_snapshot *out)
 	return nmea_gga_parse(argv, (uint8_t)argc, out);
 }
 
+static void parse_rmc_date(const char *nmea, gps_date_t *out)
+{
+	int argc = split(nmea);
+
+	zassert_true(argc > 0, "nmea_split failed: %d", argc);
+	zassert_ok(nmea_rmc_parse_date(argv, (uint8_t)argc, out));
+}
+
 static const char *gps_line(const struct gps_snapshot *gps, char *buf, size_t len)
 {
 	test_report_format(buf, len, "TEST", "IDLE", gps, &imu_invalid, &ldr_invalid, &env_invalid);
@@ -171,11 +179,12 @@ ZTEST(nmea_gga, test_sentence_to_spec_line)
 
 	zassert_ok(split_and_parse(
 		"$GPGGA,124358.000,4023.3677,N,00337.6450,W,1,08,0.9,628.4,M,51.3,M,,*49", &gps));
+	parse_rmc_date("$GPRMC,124358.000,A,4023.3677,N,00337.6450,W,0.00,0.00,141126,,,A*74", &gps.date);
 	gps.valid = true;
 
 	zassert_str_equal(gps_line(&gps, buf, sizeof(buf)),
 			  "GPS: fix=1 sats=08 lat=+40.389462 lon=-003.627417 alt=+00628.4 m "
-			  "time=12:43:58");
+			  "time=13:43:58");
 }
 
 ZTEST(nmea_gga, test_no_fix_sentence_to_spec_line)
@@ -184,8 +193,55 @@ ZTEST(nmea_gga, test_no_fix_sentence_to_spec_line)
 	char buf[TEST_REPORT_MAX_LEN];
 
 	zassert_ok(split_and_parse("$GPGGA,123519.000,,,,,0,00,,,M,,M,,*75", &gps));
+	parse_rmc_date("$GPRMC,123519.000,V,,,,,,,141126,,,N*00", &gps.date);
 	gps.valid = true;
 
 	zassert_str_equal(gps_line(&gps, buf, sizeof(buf)),
-			  "GPS: fix=0 sats=00 lat=n/a lon=n/a alt=n/a time=12:35:19");
+			  "GPS: fix=0 sats=00 lat=n/a lon=n/a alt=n/a time=13:35:19");
 }
+
+ZTEST(nmea_gga, test_rmc_date)
+{
+	gps_date_t date = {0};
+
+	parse_rmc_date("$GPRMC,124358.000,A,4023.3677,N,00337.6450,W,0.00,0.00,141126,,,A*74", &date);
+
+	zassert_true(date.valid);
+	zassert_equal(date.year, 2026);
+	zassert_equal(date.month, 11);
+	zassert_equal(date.day, 14);
+}
+
+ZTEST(nmea_gga, test_rmc_date_invalid)
+{
+	gps_date_t date = {.valid = true, .year = 2026, .month = 1, .day = 1};
+
+	zassert_equal(split(
+		"$GPRMC,124358.000,A,4023.3677,N,00337.6450,W,0.00,0.00,,,,A*74"), 13);
+	zassert_equal(nmea_rmc_parse_date(argv, 13, &date), -EINVAL);
+	zassert_false(date.valid);
+}
+
+ZTEST(nmea_gga, test_rmc_date_rejects_wrong_sentence)
+{
+	gps_date_t date = {0};
+
+	zassert_equal(split(
+		"$GPGGA,124358.000,4023.3677,N,00337.6450,W,1,08,0.9,628.4,M,51.3,M,,*49"), 15);
+	zassert_equal(nmea_rmc_parse_date(argv, 15, &date), -EINVAL);
+	zassert_false(date.valid);
+}
+
+ZTEST(nmea_gga, test_gga_keeps_date)
+{
+	struct gps_snapshot gps = {0};
+
+	parse_rmc_date("$GPRMC,124358.000,A,4023.3677,N,00337.6450,W,0.00,0.00,141126,,,A*74", &gps.date);
+	zassert_ok(split_and_parse(
+		"$GPGGA,124358.000,4023.3677,N,00337.6450,W,1,08,0.9,628.4,M,51.3,M,,*49", &gps));
+
+	zassert_true(gps.date.valid);
+	zassert_equal(gps.date.day, 14);
+	zassert_equal(gps.time.hour, 12);
+}
+

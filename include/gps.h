@@ -11,6 +11,14 @@ typedef struct
 	uint8_t sec;
 } gps_time_t;
 
+typedef struct
+{
+	bool valid;
+	uint16_t year;
+	uint8_t month;
+	uint8_t day;
+} gps_date_t;
+
 typedef enum {
 	UR_1Hz = 1,
 	UR_2Hz = 2,
@@ -28,6 +36,7 @@ struct gps_snapshot
 	int32_t lon_udeg;
 	float alt_m;
 	gps_time_t time;
+	gps_date_t date;
 };
 
 void gps_snapshot_get(struct gps_snapshot *out);
