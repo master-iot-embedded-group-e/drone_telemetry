@@ -63,6 +63,10 @@ int main(void)
 	{
 		LOG_ERR("could not initialize the IMU: %d", err_imu);
 	}
+	else
+	{
+		rgb_blink((rgb_t){.blue = true}, 200, IMU_CALIB_MS + 200);
+	}
 
 	// Enable at init the ADC measurements.
 	k_event_post(&e_enable_devices, EV_ADC_ON);
