@@ -34,8 +34,6 @@ jobs:
       
       - name: Build firmware
         uses: ./.github/actions/build
-        with:
-          WORKING_DIRECTORY: drone_telemetry
 
       - name: Run ztest suites
         working-directory: drone_telemetry
