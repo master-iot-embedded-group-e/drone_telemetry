@@ -28,3 +28,8 @@ runs:
       working-directory: ${{ inputs.WORKING_DIRECTORY }}
       shell: bash
       run: west build -b nucleo_wl55jc -d build/firmware .
+
+    - name: Remove signing key
+      if: always()
+      shell: bash
+      run: rm -f "$RUNNER_WORKSPACE/root-ec-p256.pem"

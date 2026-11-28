@@ -6,10 +6,11 @@ on:
       - main
 
 env:
-  VERSION_FILE: drone_telemetry/VERSION
+  VERSION_FILE: VERSION
   GITHUB_USER: ${{ github.actor }}
   GITHUB_EMAIL: ${{ github.actor }}@users.noreply.github.com
   NODE_VERSION: 26
+  PYTHON_VERSION: "3.12"
 
 concurrency:
   group: drone-telemetry-ci
@@ -36,7 +37,7 @@ jobs:
   build:
     name: Build 
     needs: get-version
-    runs-on: trustos-ref
+    runs-on: ubuntu-24.04
     permissions:
       id-token: write
       contents: read
@@ -51,7 +52,6 @@ jobs:
         with:
           WORKING_DIRECTORY: .
           PYTHON_VERSION: ${{ env.PYTHON_VERSION }}
-          WORKING_DIRECTORY: .
 
       - name: Build firmware
         uses: ./.github/actions/build-firmware
@@ -59,23 +59,24 @@ jobs:
           WORKING_DIRECTORY: .
           MCUBOOT_SIGNING_KEY: ${{ secrets.MCUBOOT_SIGNING_KEY }}
 
-      - name: Upload bootloader
-        uses: actions/upload-artifact@v4
-        with:
-          name: bootloader-${{ needs.get-version.outputs.current_version }}
-          path: drone_telemetry/build/mcuboot/zephyr/zephyr.signed.hex
-          if-no-files-found: error
+      - name: Stage firmware
+        env:
+          VERSION: ${{ needs.get-version.outputs.current_version }}
+        run: |
+          mkdir -p firmware
+          cp build/firmware/mcuboot/zephyr/zephyr.hex "firmware/bootloader-$VERSION.hex"
+          cp build/firmware/drone_telemetry/zephyr/zephyr.signed.hex "firmware/drone_telemetry-$VERSION.signed.hex"
 
-      - name: Upload signed image
+      - name: Upload firmware
         uses: actions/upload-artifact@v4
         with:
-          name: image-${{ needs.get-version.outputs.current_version }}
-          path: drone_telemetry/build/drone_telemetry/zephyr/zephyr.signed.hex
+          name: firmware-${{ needs.get-version.outputs.current_version }}
+          path: firmware/
           if-no-files-found: error
           
   create-tag:
     name: Create Git Tag if not exists
-    runs-on: trustos-ref
+    runs-on: ubuntu-24.04
     needs: [get-version, build]
     steps:
       - name: Checkout repo
@@ -104,6 +105,7 @@ jobs:
     needs: [get-version, create-tag]
     permissions:
       contents: write
+      actions: write
     env:
       GH_TOKEN: ${{ github.token }}
       GITHUB_TOKEN: ${{ github.token }}
@@ -118,22 +120,21 @@ jobs:
       - name: Set node
         uses: actions/setup-node@v7.1.0
         with:
-          node-version: ${{ NODE_VERSION }}
+          node-version: ${{ env.NODE_VERSION }}
 
       - name: Generate changelog and create release
         run: npx changelogithub@15.0.5
 
-      - name: Download bootloader
+      - name: Download firmware
         uses: actions/download-artifact@v4
         with:
-          name: bootloader-${{ needs.get-version.outputs.current_version }}
-          path: bootloader
-
-      - name: Download signed firmware
-        uses: actions/download-artifact@v4
-        with:
-          name: image-${{ needs.get-version.outputs.current_version }}
+          name: firmware-${{ needs.get-version.outputs.current_version }}
           path: firmware
 
       - name: Upload firmware to release
-        run: gh release upload "v$VERSION" firmware/* bootloader/* --repo "$GITHUB_REPOSITORY" --clobber
+        run: gh release upload "v$VERSION" firmware/* --repo "$GITHUB_REPOSITORY" --clobber
+
+      - name: Delete build artifacts
+        uses: actions/delete-artifact@v5
+        with:
+          name: firmware-${{ needs.get-version.outputs.current_version }}
