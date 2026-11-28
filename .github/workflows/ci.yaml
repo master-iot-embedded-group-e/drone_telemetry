@@ -64,8 +64,8 @@ jobs:
           VERSION: ${{ needs.get-version.outputs.current_version }}
         run: |
           mkdir -p firmware
-          cp build/firmware/mcuboot/zephyr/zephyr.hex "firmware/bootloader-$VERSION.hex"
-          cp build/firmware/drone_telemetry/zephyr/zephyr.signed.hex "firmware/drone_telemetry-$VERSION.signed.hex"
+          cp build/mcuboot/zephyr/zephyr.hex "firmware/bootloader-$VERSION.hex"
+          cp build/drone_telemetry/zephyr/zephyr.signed.hex "firmware/drone_telemetry-$VERSION.signed.hex"
 
       - name: Upload firmware
         uses: actions/upload-artifact@v4
