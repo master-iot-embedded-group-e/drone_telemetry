@@ -19,10 +19,12 @@ runs:
       working-directory: ${{ inputs.WORKING_DIRECTORY }}
       env:
         SIGNING_KEY: ${{ inputs.MCUBOOT_SIGNING_KEY }}
+      shell: bash
       run: |
-        printf '%s\n' "$SIGNING_KEY" > "../root-ec-p256.pem"
-        chmod 600 "../root-ec-p256.pem"
+        printf '%s\n' "$SIGNING_KEY" > "$RUNNER_WORKSPACE/root-ec-p256.pem"
+        chmod 600 "$RUNNER_WORKSPACE/root-ec-p256.pem"
 
     - name: Build firmware
       working-directory: ${{ inputs.WORKING_DIRECTORY }}
+      shell: bash
       run: west build -b nucleo_wl55jc -d build/firmware .
