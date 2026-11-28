@@ -229,11 +229,11 @@ size_t simu_report_format(
 	pos = append(buf, len, pos, ",%+08.1f,", clampd(gps->alt_m, -99999.9, 99999.9));
 
 	pos = append(buf, len, pos, "%+08.2f,%+08.2f,%+08.2f,",
-		     clampd(meta->x, -9999.99, 9999.99), clampd(meta->y, -9999.99, 9999.99),
-		     clampd(meta->z, -9999.99, 9999.99));
+		     clampd(imu->pos_m.x, -9999.99, 9999.99), clampd(imu->pos_m.y, -9999.99, 9999.99),
+		     clampd(imu->pos_m.z, -9999.99, 9999.99));
 	pos = append(buf, len, pos, "%+07.2f,%+07.2f,%+07.2f,",
-		     clampd(meta->vx, -999.99, 999.99), clampd(meta->vy, -999.99, 999.99),
-		     clampd(meta->vz, -999.99, 999.99));
+		     clampd(imu->vel_ms.x, -999.99, 999.99), clampd(imu->vel_ms.y, -999.99, 999.99),
+		     clampd(imu->vel_ms.z, -999.99, 999.99));
 
 	pos = append(buf, len, pos, "%+07.2f,%+07.2f,%+07.2f,",
 		     clampd(imu->att_deg.roll, -999.99, 999.99),
