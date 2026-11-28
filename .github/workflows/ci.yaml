@@ -130,7 +130,7 @@ jobs:
           PREV_TAG=$(git describe --tags --abbrev=0 --match 'v*' "v$VERSION^" 2>/dev/null || true)
           FROM_ARG=""
           if [ -n "$PREV_TAG" ]; then FROM_ARG="--from $PREV_TAG"; fi
-          npx changelogithub@15.0.5 --to "v$VERSION" $FROM_ARG
+          npx changelogithub@15.0.5 --to "v$VERSION" $FROM_ARG --no-prerelease
 
       - name: Download firmware
         uses: actions/download-artifact@v8.0.2
