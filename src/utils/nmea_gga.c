@@ -5,6 +5,7 @@
 #include <string.h>
 
 #define GGA_FIELD_COUNT 15
+#define RMC_FIELD_COUNT 10
 
 static int parse_digits(const char *s, size_t len, uint32_t *out)
 {
@@ -40,6 +41,27 @@ static int parse_time(const char *field, gps_time_t *out)
 	out->hour = (uint8_t)hour;
 	out->min = (uint8_t)min;
 	out->sec = (uint8_t)sec;
+	return 0;
+}
+
+static int parse_date(const char *field, gps_date_t *out)
+{
+	uint32_t day;
+	uint32_t month;
+	uint32_t year;
+	// Expecting ddmmyy format for date field
+	if (strlen(field) != 6)
+		return -EINVAL;
+	if (parse_digits(field, 2, &day) || parse_digits(field + 2, 2, &month) ||
+		parse_digits(field + 4, 2, &year))
+		return -EINVAL;
+	if (day < 1 || day > 31 || month < 1 || month > 12)
+		return -EINVAL;
+
+	out->year = (uint16_t)(2000 + year);
+	out->month = (uint8_t)month;
+	out->day = (uint8_t)day;
+	out->valid = true;
 	return 0;
 }
 
@@ -169,6 +191,31 @@ int nmea_gga_parse(const char **argv, uint8_t argc, struct gps_snapshot *out)
 		parsed.lat_udeg = lat;
 		parsed.lon_udeg = lon;
 		parsed.alt_m = alt;
+	}
+
+	// The date comes from RMC, so keep the one already stored.
+	parsed.date = out->date;
+	*out = parsed;
+	return 0;
+}
+
+int nmea_rmc_parse_date(const char **argv, uint8_t argc, gps_date_t *out)
+{
+	gps_date_t parsed;
+
+	if (argv == NULL || out == NULL)
+		return -EINVAL;
+	// Check that the sentence is RMC and has the expected number of fields.
+	if (argc < RMC_FIELD_COUNT || strlen(argv[0]) != 6 || strcmp(argv[0] + 3, "RMC") != 0)
+	{
+		out->valid = false;
+		return -EINVAL;
+	}
+	// The date is the 9th field (ddmmyy).
+	if (parse_date(argv[9], &parsed) != 0)
+	{
+		out->valid = false;
+		return -EINVAL;
 	}
 
 	*out = parsed;

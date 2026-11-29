@@ -30,8 +30,6 @@ struct simu_meta
 	uint16_t seq;
 	uint32_t tms;
 	Drone_State_t drone;
-	float x, y, z;
-	float vx, vy, vz;
 	uint16_t flags;
 };
 

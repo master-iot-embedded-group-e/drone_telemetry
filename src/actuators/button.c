@@ -35,7 +35,7 @@ static void button_changed(
     ARG_UNUSED(dev);
     ARG_UNUSED(cb);
     ARG_UNUSED(pins);
-    k_work_reschedule(&button_work, K_NO_WAIT);
+    k_work_reschedule(&button_work, K_MSEC(DEBOUNCE_DELAY_MS));
 }
 
 int button_init(void)

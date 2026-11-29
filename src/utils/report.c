@@ -27,6 +27,54 @@ static size_t append_udeg(char *buf, size_t len, size_t pos, int32_t udeg, int i
 				  (unsigned int)(mag / 1000000U), (unsigned int)(mag % 1000000U));
 }
 
+// Day of the week (0 = Sunday). Uses Tomohiko Sakamoto's algorithm.
+static uint8_t day_of_the_week(uint16_t year, uint8_t month, uint8_t day)
+{
+	static const uint8_t month_offset[] = {0, 3, 2, 5, 0, 3, 5, 1, 4, 6, 2, 4};
+	unsigned int y = year;
+
+	if (month < 3)
+		y--;
+	return (uint8_t)((y + y / 4 - y / 100 + y / 400 + month_offset[month - 1] + day) % 7);
+}
+
+static uint8_t last_sunday_of_march_or_october(uint16_t year, uint8_t month)
+{
+	// March and October both have 31 days.
+	return (uint8_t)(31 - day_of_the_week(year, month, 31));
+}
+
+/* Spain summer time (UTC+2) runs from the last Sunday of March to the last Sunday of October,
+ * switching at 01:00 UTC. Outside that period the offset is UTC+1. */
+static bool is_summer_time(const gps_date_t *date, uint8_t hour_utc)
+{
+	uint8_t last;
+	if (date->month < 3 || date->month > 10)
+		return false;
+	if (date->month > 3 && date->month < 10)
+		return true;
+	// We are in March or October
+	last = last_sunday_of_march_or_october(date->year, date->month);
+	if (date->month == 3)
+		// In March, summer time starts on the last Sunday at 01:00 UTC.
+		return date->day > last || (date->day == last && hour_utc >= 1);
+	// In October, summer time ends on the last Sunday at 01:00 UTC.
+	return date->day < last || (date->day == last && hour_utc < 1);
+}
+
+static size_t append_time(char *buf, size_t len, size_t pos, const struct gps_snapshot *gps)
+{
+	// If the GPS date is not valid, we cannot determine the local time.
+	if (!gps->date.valid)
+		return append(buf, len, pos, " time=n/a");
+	// Determine the local time offset based on whether it is summer time.
+	uint8_t offset = is_summer_time(&gps->date, gps->time.hour) ? 2 : 1;
+	uint8_t hour = (uint8_t)((gps->time.hour + offset) % 24);
+
+	return append(buf, len, pos, " time=%02u:%02u:%02u", (unsigned int)hour,
+				  (unsigned int)gps->time.min, (unsigned int)gps->time.sec);
+}
+
 static size_t append_gps(char *buf, size_t len, size_t pos, const struct gps_snapshot *gps)
 {
 	if (!gps->valid)
@@ -34,10 +82,11 @@ static size_t append_gps(char *buf, size_t len, size_t pos, const struct gps_sna
 
 	if (0 == gps->fix)
 	{
-		return append(buf, len, pos,
-					  "GPS: fix=0 sats=%02u lat=n/a lon=n/a alt=n/a time=%02u:%02u:%02u\n",
-					  (unsigned int)gps->sats, (unsigned int)gps->time.hour,
-					  (unsigned int)gps->time.min, (unsigned int)gps->time.sec);
+		pos = append(buf, len, pos,
+					 "GPS: fix=0 sats=%02u lat=n/a lon=n/a alt=n/a",
+					 (unsigned int)gps->sats);
+		pos = append_time(buf, len, pos, gps);
+		return append(buf, len, pos, "\n");
 	}
 
 	pos = append(buf, len, pos, "GPS: fix=%u sats=%02u lat=",
@@ -45,9 +94,9 @@ static size_t append_gps(char *buf, size_t len, size_t pos, const struct gps_sna
 	pos = append_udeg(buf, len, pos, gps->lat_udeg, 2);
 	pos = append(buf, len, pos, " lon=");
 	pos = append_udeg(buf, len, pos, gps->lon_udeg, 3);
-	return append(buf, len, pos, " alt=%+08.1f m time=%02u:%02u:%02u\n",
-				  (double)gps->alt_m, (unsigned int)gps->time.hour,
-				  (unsigned int)gps->time.min, (unsigned int)gps->time.sec);
+	pos = append(buf, len, pos, " alt=%+08.1f m", (double)gps->alt_m);
+	pos = append_time(buf, len, pos, gps);
+	return append(buf, len, pos, "\n");
 }
 
 static size_t append_imu(char *buf, size_t len, size_t pos, const struct imu_snapshot *imu)
@@ -229,11 +278,11 @@ size_t simu_report_format(
 	pos = append(buf, len, pos, ",%+08.1f,", clampd(gps->alt_m, -99999.9, 99999.9));
 
 	pos = append(buf, len, pos, "%+08.2f,%+08.2f,%+08.2f,",
-		     clampd(meta->x, -9999.99, 9999.99), clampd(meta->y, -9999.99, 9999.99),
-		     clampd(meta->z, -9999.99, 9999.99));
+		     clampd(imu->pos_m.x, -9999.99, 9999.99), clampd(imu->pos_m.y, -9999.99, 9999.99),
+		     clampd(imu->pos_m.z, -9999.99, 9999.99));
 	pos = append(buf, len, pos, "%+07.2f,%+07.2f,%+07.2f,",
-		     clampd(meta->vx, -999.99, 999.99), clampd(meta->vy, -999.99, 999.99),
-		     clampd(meta->vz, -999.99, 999.99));
+		     clampd(imu->vel_ms.x, -999.99, 999.99), clampd(imu->vel_ms.y, -999.99, 999.99),
+		     clampd(imu->vel_ms.z, -999.99, 999.99));
 
 	pos = append(buf, len, pos, "%+07.2f,%+07.2f,%+07.2f,",
 		     clampd(imu->att_deg.roll, -999.99, 999.99),
