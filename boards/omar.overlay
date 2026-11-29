@@ -1,0 +1,6 @@
+/ {
+    zephyr,user {
+        ldr-dark-raw = <3754>;
+        ldr-bright-raw = <845>;
+    };
+};

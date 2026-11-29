@@ -18,7 +18,7 @@ K_EVENT_DEFINE(e_enable_devices);
 
 static const struct device *const console = DEVICE_DT_GET(DT_CHOSEN(zephyr_console));
 
-const char *state_string[5] = {"RESERVED", "TEST", "NORMAL", "SIMU", "ADVANCED"};
+const char *state_string[5] = {"RESERVED", "TEST", "NORMAL", "SIMU"};
 static const char *drone_string[4] = {"RESERVED", "IDLE", "FLYING", "PROBLEM"};
 static void drone(Control_t *control);
 
@@ -160,6 +160,7 @@ void fsm(Control_t *control)
 		}
 		if (new_state == NORMAL)
 		{
+			LOG_INF("System NORMAL");
 			control->stats = (Stats_t){0};
 		}
 	}
