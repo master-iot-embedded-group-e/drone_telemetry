@@ -80,10 +80,11 @@ west flash -d build -r openocd --cmd-pre-init "reset_config srst_only srst_nogat
 - `-r openocd`: the board's `board.cmake` selects `stm32cubeprogrammer` as the
   default flash runner. We use OpenOCD instead. With sysbuild, `-DBOARD_FLASH_RUNNER=openocd` at
   build time does not reach the images, so the runner is chosen when flashing.
-- `connect_assert_srst`: OpenOCD connects while holding the MCU in reset. With `CONFIG_PM=y` the
-  firmware enters Stop mode as soon as every thread is blocked, and in Stop the debug port stops
+- `connect_assert_srst`: OpenOCD connects while holding the MCU in reset, so it reaches the core
+  whatever the firmware is doing. This project builds with `CONFIG_PM=n`; with `CONFIG_PM=y` the
+  firmware would enter Stop mode as soon as every thread is blocked, and in Stop the debug port stops
   answering (Zephyr leaves `DBG_STOP` disabled unless `CONFIG_STM32_ENABLE_DEBUG_SLEEP_STOP=y`).
-  Connecting under reset reaches the core before it can sleep. STMCubeProgrammer has a similar flag.
+  STMCubeProgrammer has a similar flag.
 - In the repo there are no `.vscode/tasks` because we used very different setups to compile and flash even though we were using both Debian.
 
 ## Hardware components
@@ -102,7 +103,8 @@ linear interpolation between two calibration points measured on each board, `ldr
 and `ldr-bright-raw` (100 %) in the `/zephyr,user` node of the board overlay:
 `% = (raw - dark) * 100 / (bright - dark)`, clamped to 0-100. A reading outside the calibrated
 range is clamped and raises SIMU flag bit 2. Without calibration points the full scale (0-4095) is
-used and SIMU flag bit 5 (calibration pending) is raised.
+used and SIMU flag bit 5 (calibration pending) is raised. In this circuit the raw value falls as the
+light rises (Carlos's board: 3747 dark, 512 bright), so without calibration the percentage is inverted.
 
 ### RGB
 
@@ -138,6 +140,24 @@ Adafruit Si7021 breakout, address `0x40`. Driver: [zephyr-si7021-module](https:/
 | `SCL` | D15 (PA12) |
 | `SDA` | D14 (PA11) |
 
+### MPU6050 (IMU)
+
+MPU6050 breakout at address `0x68`, on the same I2C bus as the Si7021 (D14/D15). Driver:
+[zephyr-mpu6050-module](https://github.com/master-iot-embedded-group-e/zephyr-mpu6050-module), pinned in `west.yml`.
+Axes: X towards the nose (roll), Y to the left (pitch), Z up (yaw).
+
+![IMU axes on the board](docs/imu-axes.jpg)
+
+### PA6H (GPS)
+
+Adafruit Ultimate GPS breakout (PA6H) on USART1 at 9600 baud. Driver:
+[zephyr-pa6h-gps-module](https://github.com/master-iot-embedded-group-e/zephyr-pa6h-gps-module), pinned in `west.yml`.
+
+| PA6H pinout | Board pinout |
+|---|---|
+| `TX` | D0 (PB7, USART1 RX) |
+| `RX` | D1 (PB6, USART1 TX) |
+| `GND` | GND |
 
 ### Button
 
@@ -145,26 +165,39 @@ Button B2 is integrated in the board and in the devicetree it is the `sw1` alias
 
 ## Architecture
 
-### Threads
+`main` runs the control (FSMs, LED, reports) and three threads read the sensors. Each sensor keeps its last reading in
+a snapshot protected by a `k_mutex`, and `main` copies it with `*_snapshot_get()` when it needs it: nothing goes
+through queues.
 
-
-### Button events
-
-
+![Threads and snapshots](docs/threads.jpg)
 
 ## FSM
 
+### Mode
+
+```mermaid
+stateDiagram-v2
+    [*] --> TEST
+    TEST --> NORMAL: B2
+    NORMAL --> SIMU: B2
+    SIMU --> TEST: B2
+```
+
+### Drone state
+
+![Drone state machine](docs/drone-fsm.jpg)
+
+`mov`: the IMU detects motion. `prob`: a crash, roll or pitch above 60°, or a sensor without data.
 
 ## Interfaces
 
-
-## Serial output
-
-
-
-## Testing
-
-Tested by hand on the NUCLEO-WL55JC board:
+| Peripheral | Device | Pins |
+|---|---|---|
+| I2C2 (`arduino_i2c`) | Si7021 (`0x40`), MPU6050 (`0x68`) | D15 SCL (PA12), D14 SDA (PA11) |
+| USART1, 9600 baud | PA6H GPS | D1 TX (PB6), D0 RX (PB7) |
+| ADC1 channel 5 | LDR | A0 |
+| GPIO | LDR power; RGB LED; button | D2 (PB12); D4 (PB5), D7 (PC1), D8 (PC2); B2 (PA1) |
+| LPUART1, 115200 baud | console and MCUmgr, through the ST-LINK virtual COM port | PA2 TX, PA3 RX |
 
 ## Bootloader + signed binary
 
