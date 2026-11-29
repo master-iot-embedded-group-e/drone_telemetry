@@ -39,6 +39,13 @@ static void gps_snapshot_set(bool valid, const struct gps_snapshot *data)
 	k_mutex_unlock(&snapshot_lock);
 }
 
+static void gps_snapshot_set_date(const gps_date_t *date)
+{
+	k_mutex_lock(&snapshot_lock, K_FOREVER);
+	snapshot.date = *date;
+	k_mutex_unlock(&snapshot_lock);
+}
+
 static void _set_update_rate_hz(gps_update_rate_hz_t update_rate)
 {
 	const char *update_rate_string;
@@ -66,8 +73,8 @@ static void _set_update_rate_hz(gps_update_rate_hz_t update_rate)
 
 static void configure_gps(gps_update_rate_hz_t update_rate)
 {
-	// get GGA NMEA statements only
-	pa6h_send_command(gps, PMTK_SET_NMEA_OUTPUT_GGA);
+	// get GGA + RMC NMEA statements only
+	pa6h_send_command(gps, PMTK_SET_NMEA_OUTPUT_RMC_GGA);
 	// configure message frequency
 	_set_update_rate_hz(update_rate);
 }
@@ -111,7 +118,7 @@ int gps_thread(void)
 		{
 			if (strncmp(sentence + 3, "GGA", 3) == 0)
 			{
-				LOG_DBG("%s", sentence);
+				LOG_INF("%s", sentence);
 				const char *argv[MAX_FIELDS];
 				int argc = nmea_split(sentence, argv, MAX_FIELDS);
 				if (argc < 0)
@@ -126,6 +133,16 @@ int gps_thread(void)
 						LOG_WRN("GGA parse failed: %d", parse_result);
 					gps_snapshot_set(parse_result == 0, &snapshot);
 				}
+			}
+			else if (strncmp(sentence + 3, "RMC", 3) == 0)
+			{
+				LOG_INF("%s", sentence);
+				const char *argv[MAX_FIELDS];
+				gps_date_t date = {0};
+				int argc = nmea_split(sentence, argv, MAX_FIELDS);
+				if (argc >= 0)
+					nmea_rmc_parse_date(argv, (uint8_t)argc, &date);
+				gps_snapshot_set_date(&date);
 			}
 			else if (strncmp(sentence, "$PMTK", 5) != 0)
 			{
