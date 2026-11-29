@@ -282,6 +282,8 @@ tio /dev/ttyACM0
 
 An image that does not confirm itself is reverted on the next reset ("Swap type: revert"). It can still be confirmed by hand with `smpmgr --port /dev/ttyACM0 image state-write --confirm`.
 
+## References
+
 All Zephyr links point to the version this project is built with, **v4.4.2**.
 
 ### Zephyr workspace topologies
@@ -311,6 +313,18 @@ All Zephyr links point to the version this project is built with, **v4.4.2**.
 - [Button sample](https://github.com/zephyrproject-rtos/zephyr/blob/v4.4.2/samples/basic/button/README.rst?plain=1): GPIO interrupt with a callback.
 - [ADC devicetree sample](https://github.com/zephyrproject-rtos/zephyr/blob/v4.4.2/samples/drivers/adc/adc_dt/README.rst?plain=1): ADC channel defined in the devicetree.
 - [Threads sample](https://docs.zephyrproject.org/latest/samples/basic/threads/README.html): statically defined threads.
+
+### MCUboot and serial update
+- [Sysbuild](https://docs.zephyrproject.org/4.4.2/build/sysbuild/index.html): MCUboot built as a second image next to the application.
+- [Device Firmware Upgrade](https://docs.zephyrproject.org/4.4.2/services/device_mgmt/dfu.html): MCUboot and MCUmgr in Zephyr.
+- [Signing binaries](https://docs.zephyrproject.org/4.4.2/develop/west/sign.html): how the build signs the application with `imgtool`.
+- [MCUmgr](https://docs.zephyrproject.org/4.4.2/services/device_mgmt/mcumgr.html): device management over SMP.
+- [SMP transport, UART/serial and console](https://docs.zephyrproject.org/4.4.2/services/device_mgmt/smp_transport.html#uart-serial-and-console): SMP frames sharing the console UART.
+- [SMP image management group](https://docs.zephyrproject.org/4.4.2/services/device_mgmt/smp_groups/smp_group_1.html): image state, upload, test and confirm (`smpmgr image …`).
+- [smp_svr sample](https://docs.zephyrproject.org/4.4.2/samples/subsys/mgmt/mcumgr/smp_svr/README.html): reference for the MCUmgr configuration.
+- [MCUboot design](https://docs.mcuboot.com/design.html): slots, swap using offset, test/confirm/revert.
+- [MCUboot with Zephyr](https://docs.mcuboot.com/readme-zephyr.html): building and using MCUboot on a Zephyr board.
+- [imgtool](https://docs.mcuboot.com/imgtool.html): key generation, signing, `verify`.
 
 ### STMicroelectronics documentation
 - UM2592 Rev 3, *STM32WL Nucleo-64 board (MB1389)* user manual: board layout, push-buttons (§6.6.2), pin assignment.
