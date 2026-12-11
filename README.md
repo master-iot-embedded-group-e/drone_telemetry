@@ -98,6 +98,8 @@ Powered through a GPIO pin so it is only energized while a measurement is being 
 | `+` | D2 |
 | `S` | A0 |
 
+A pull-down resistor (about 100 kΩ) must be placed between A0 and GND. Without it, A0 floats when the LDR breakout is disconnected and the ADC reads an arbitrary value. With the pull-down, a disconnected sensor reads close to 0 V, which the firmware reports as an invalid reading.
+
 The ADC uses 12-bit resolution, so the raw value goes from 0 to 4095. The light percentage is a
 linear interpolation between two calibration points measured on each board, `ldr-dark-raw` (0 %)
 and `ldr-bright-raw` (100 %) in the `/zephyr,user` node of the board overlay:
@@ -161,7 +163,7 @@ Adafruit Ultimate GPS breakout (PA6H) on USART1 at 9600 baud. Driver:
 
 ### Button
 
-Button B2 is integrated in the board and in the devicetree it is the `sw1` alias, configured as `GPIO_ACTIVE_LOW | GPIO_PULL_UP`, so a logical `1` means *pressed*.
+Button B1 is integrated in the board and in the devicetree it is the `0` alias, configured as `GPIO_ACTIVE_LOW | GPIO_PULL_UP`, so a logical `1` means *pressed*.
 
 ## Architecture
 
@@ -178,9 +180,9 @@ through queues.
 ```mermaid
 stateDiagram-v2
     [*] --> TEST
-    TEST --> NORMAL: B2
-    NORMAL --> SIMU: B2
-    SIMU --> TEST: B2
+    TEST --> NORMAL: B1
+    NORMAL --> SIMU: B1
+    SIMU --> TEST: B1
 ```
 
 ### Drone state
@@ -196,7 +198,7 @@ stateDiagram-v2
 | I2C2 (`arduino_i2c`) | Si7021 (`0x40`), MPU6050 (`0x68`) | D15 SCL (PA12), D14 SDA (PA11) |
 | USART1, 9600 baud | PA6H GPS | D1 TX (PB6), D0 RX (PB7) |
 | ADC1 channel 5 | LDR | A0 |
-| GPIO | LDR power; RGB LED; button | D2 (PB12); D4 (PB5), D7 (PC1), D8 (PC2); B2 (PA1) |
+| GPIO | LDR power; RGB LED; button | D2 (PB12); D4 (PB5), D7 (PC1), D8 (PC2); B1 (PA0) |
 | LPUART1, 115200 baud | console and MCUmgr, through the ST-LINK virtual COM port | PA2 TX, PA3 RX |
 
 ## Bootloader + signed binary

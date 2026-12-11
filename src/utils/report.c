@@ -298,7 +298,8 @@ size_t simu_report_format(
 		     clampd(imu->gyro_dps.z, -9999.9, 9999.9));
 
 	pos = append(buf, len, pos, "%05.1f,%+06.1f,%05.1f,",
-		     clampd((float)ldr->percentage, 0.0, 100.0), clampd(env->temp_c, -999.9, 999.9),
+		     clampd((float)ldr->percentage, 0.0, 100.0),
+			 clampd(env->temp_c, -999.9, 999.9),
 		     clampd(env->hum_pct, 0.0, 100.0));
 
 	pos = append(buf, len, pos, "%s,%04X", simu_state(meta->drone),
