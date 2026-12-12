@@ -81,11 +81,40 @@ west flash -d build -r openocd --cmd-pre-init "reset_config srst_only srst_nogat
   default flash runner. We use OpenOCD instead. With sysbuild, `-DBOARD_FLASH_RUNNER=openocd` at
   build time does not reach the images, so the runner is chosen when flashing.
 - `connect_assert_srst`: OpenOCD connects while holding the MCU in reset, so it reaches the core
-  whatever the firmware is doing. This project builds with `CONFIG_PM=n`; with `CONFIG_PM=y` the
-  firmware would enter Stop mode as soon as every thread is blocked, and in Stop the debug port stops
-  answering (Zephyr leaves `DBG_STOP` disabled unless `CONFIG_STM32_ENABLE_DEBUG_SLEEP_STOP=y`).
-  STMCubeProgrammer has a similar flag.
+  whatever the firmware is doing. With `CONFIG_PM=y` the core must be kept out of Stop mode (see
+  [Power management](#power-management-config_pm)); this flag is a safety net for the debug connection. STMCubeProgrammer has a similar flag.
 - In the repo there are no `.vscode/tasks` because we used very different setups to compile and flash even though we were using both Debian.
+
+## Power management (`CONFIG_PM`)
+
+`prj.conf` enables system and device power management:
+
+```
+CONFIG_PM=y
+CONFIG_PM_POLICY_DEFAULT=y
+CONFIG_PM_DEVICE=y
+CONFIG_PM_DEVICE_RUNTIME=y
+```
+
+With `CONFIG_PM=y` the kernel enters low-power states when every thread is blocked, and drivers suspend
+their devices. To keep the sensors, GPS and debugger working with `CONFIG_PM=y`, the following must be avoided:
+
+1. **Stop modes.** Stop gates the UART and I2C clocks, so GPS bytes are lost and IMU transactions fail.
+   Lock the suspend-to-idle state so the CPU only enters WFI sleep with the peripheral clocks running:
+   ```c
+   pm_policy_state_lock_get(PM_STATE_SUSPEND_TO_IDLE, PM_ALL_SUBSTATES);
+   ```
+2. **Runtime PM on the I2C bus.** The I2C driver suspends the bus after every transfer, which breaks sensor
+   init. Disable runtime PM on `arduino_i2c` before the sensor drivers initialise: 
+   `SYS_INIT(..., POST_KERNEL, 60)` and `pm_device_runtime_disable(DEVICE_DT_GET(DT_NODELABEL(arduino_i2c)))`.
+3. **A `sleep` pinctrl state on the I2C pins.** On suspend it switches SDA/SCL to analog pins, and the MPU6050
+   at `0x68` stops answering. Do not define `pinctrl-1` / `pinctrl-names = "default", "sleep"` on `&arduino_i2c`
+   in the board overlay; keep only the `default` state.
+4. **Stop mode and the debug port.** In Stop the debug port stops answering (`DBG_STOP` stays disabled unless
+   `CONFIG_STM32_ENABLE_DEBUG_SLEEP_STOP=y`). Keeping the CPU out of Stop (point 1) avoids this.
+
+Items 1 and 2 are implemented in `pm_setup()` in [main.c](src/main.c). The LDR ADC keeps using runtime PM
+(see [LDR](#ldr)); only `arduino_i2c` has it disabled.
 
 ## Hardware components
 ### LDR
