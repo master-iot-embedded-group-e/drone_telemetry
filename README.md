@@ -80,10 +80,11 @@ west flash -d build -r openocd --cmd-pre-init "reset_config srst_only srst_nogat
 - `-r openocd`: the board's `board.cmake` selects `stm32cubeprogrammer` as the
   default flash runner. We use OpenOCD instead. With sysbuild, `-DBOARD_FLASH_RUNNER=openocd` at
   build time does not reach the images, so the runner is chosen when flashing.
-- `connect_assert_srst`: OpenOCD connects while holding the MCU in reset. With `CONFIG_PM=y` the
-  firmware enters Stop mode as soon as every thread is blocked, and in Stop the debug port stops
+- `connect_assert_srst`: OpenOCD connects while holding the MCU in reset, so it reaches the core
+  whatever the firmware is doing. This project builds with `CONFIG_PM=n`; with `CONFIG_PM=y` the
+  firmware would enter Stop mode as soon as every thread is blocked, and in Stop the debug port stops
   answering (Zephyr leaves `DBG_STOP` disabled unless `CONFIG_STM32_ENABLE_DEBUG_SLEEP_STOP=y`).
-  Connecting under reset reaches the core before it can sleep. STMCubeProgrammer has a similar flag.
+  STMCubeProgrammer has a similar flag.
 - In the repo there are no `.vscode/tasks` because we used very different setups to compile and flash even though we were using both Debian.
 
 ## Hardware components
@@ -97,12 +98,15 @@ Powered through a GPIO pin so it is only energized while a measurement is being 
 | `+` | D2 |
 | `S` | A0 |
 
+A pull-down resistor (about 100 kΩ) must be placed between A0 and GND. Without it, A0 floats when the LDR breakout is disconnected and the ADC reads an arbitrary value. With the pull-down, a disconnected sensor reads close to 0 V, which the firmware reports as an invalid reading.
+
 The ADC uses 12-bit resolution, so the raw value goes from 0 to 4095. The light percentage is a
 linear interpolation between two calibration points measured on each board, `ldr-dark-raw` (0 %)
 and `ldr-bright-raw` (100 %) in the `/zephyr,user` node of the board overlay:
 `% = (raw - dark) * 100 / (bright - dark)`, clamped to 0-100. A reading outside the calibrated
 range is clamped and raises SIMU flag bit 2. Without calibration points the full scale (0-4095) is
-used and SIMU flag bit 5 (calibration pending) is raised.
+used and SIMU flag bit 5 (calibration pending) is raised. In this circuit the raw value falls as the
+light rises (Carlos's board: 3747 dark, 512 bright), so without calibration the percentage is inverted.
 
 ### RGB
 
@@ -138,33 +142,64 @@ Adafruit Si7021 breakout, address `0x40`. Driver: [zephyr-si7021-module](https:/
 | `SCL` | D15 (PA12) |
 | `SDA` | D14 (PA11) |
 
+### MPU6050 (IMU)
+
+MPU6050 breakout at address `0x68`, on the same I2C bus as the Si7021 (D14/D15). Driver:
+[zephyr-mpu6050-module](https://github.com/master-iot-embedded-group-e/zephyr-mpu6050-module), pinned in `west.yml`.
+Axes: X towards the nose (roll), Y to the left (pitch), Z up (yaw).
+
+![IMU axes on the board](docs/imu-axes.jpg)
+
+### PA6H (GPS)
+
+Adafruit Ultimate GPS breakout (PA6H) on USART1 at 9600 baud. Driver:
+[zephyr-pa6h-gps-module](https://github.com/master-iot-embedded-group-e/zephyr-pa6h-gps-module), pinned in `west.yml`.
+
+| PA6H pinout | Board pinout |
+|---|---|
+| `TX` | D0 (PB7, USART1 RX) |
+| `RX` | D1 (PB6, USART1 TX) |
+| `GND` | GND |
 
 ### Button
 
-Button B2 is integrated in the board and in the devicetree it is the `sw1` alias, configured as `GPIO_ACTIVE_LOW | GPIO_PULL_UP`, so a logical `1` means *pressed*.
+Button B1 is integrated in the board and in the devicetree it is the `0` alias, configured as `GPIO_ACTIVE_LOW | GPIO_PULL_UP`, so a logical `1` means *pressed*.
 
 ## Architecture
 
-### Threads
+`main` runs the control (FSMs, LED, reports) and three threads read the sensors. Each sensor keeps its last reading in
+a snapshot protected by a `k_mutex`, and `main` copies it with `*_snapshot_get()` when it needs it: nothing goes
+through queues.
 
-
-### Button events
-
-
+![Threads and snapshots](docs/threads.jpg)
 
 ## FSM
 
+### Mode
+
+```mermaid
+stateDiagram-v2
+    [*] --> TEST
+    TEST --> NORMAL: B1
+    NORMAL --> SIMU: B1
+    SIMU --> TEST: B1
+```
+
+### Drone state
+
+![Drone state machine](docs/drone-fsm.jpg)
+
+`mov`: the IMU detects motion. `prob`: a crash, roll or pitch above 60°, or a sensor without data.
 
 ## Interfaces
 
-
-## Serial output
-
-
-
-## Testing
-
-Tested by hand on the NUCLEO-WL55JC board:
+| Peripheral | Device | Pins |
+|---|---|---|
+| I2C2 (`arduino_i2c`) | Si7021 (`0x40`), MPU6050 (`0x68`) | D15 SCL (PA12), D14 SDA (PA11) |
+| USART1, 9600 baud | PA6H GPS | D1 TX (PB6), D0 RX (PB7) |
+| ADC1 channel 5 | LDR | A0 |
+| GPIO | LDR power; RGB LED; button | D2 (PB12); D4 (PB5), D7 (PC1), D8 (PC2); B1 (PA0) |
+| LPUART1, 115200 baud | console and MCUmgr, through the ST-LINK virtual COM port | PA2 TX, PA3 RX |
 
 ## Bootloader + signed binary
 
@@ -282,6 +317,8 @@ tio /dev/ttyACM0
 
 An image that does not confirm itself is reverted on the next reset ("Swap type: revert"). It can still be confirmed by hand with `smpmgr --port /dev/ttyACM0 image state-write --confirm`.
 
+## References
+
 All Zephyr links point to the version this project is built with, **v4.4.2**.
 
 ### Zephyr workspace topologies
@@ -311,6 +348,18 @@ All Zephyr links point to the version this project is built with, **v4.4.2**.
 - [Button sample](https://github.com/zephyrproject-rtos/zephyr/blob/v4.4.2/samples/basic/button/README.rst?plain=1): GPIO interrupt with a callback.
 - [ADC devicetree sample](https://github.com/zephyrproject-rtos/zephyr/blob/v4.4.2/samples/drivers/adc/adc_dt/README.rst?plain=1): ADC channel defined in the devicetree.
 - [Threads sample](https://docs.zephyrproject.org/latest/samples/basic/threads/README.html): statically defined threads.
+
+### MCUboot and serial update
+- [Sysbuild](https://docs.zephyrproject.org/4.4.2/build/sysbuild/index.html): MCUboot built as a second image next to the application.
+- [Device Firmware Upgrade](https://docs.zephyrproject.org/4.4.2/services/device_mgmt/dfu.html): MCUboot and MCUmgr in Zephyr.
+- [Signing binaries](https://docs.zephyrproject.org/4.4.2/develop/west/sign.html): how the build signs the application with `imgtool`.
+- [MCUmgr](https://docs.zephyrproject.org/4.4.2/services/device_mgmt/mcumgr.html): device management over SMP.
+- [SMP transport, UART/serial and console](https://docs.zephyrproject.org/4.4.2/services/device_mgmt/smp_transport.html#uart-serial-and-console): SMP frames sharing the console UART.
+- [SMP image management group](https://docs.zephyrproject.org/4.4.2/services/device_mgmt/smp_groups/smp_group_1.html): image state, upload, test and confirm (`smpmgr image …`).
+- [smp_svr sample](https://docs.zephyrproject.org/4.4.2/samples/subsys/mgmt/mcumgr/smp_svr/README.html): reference for the MCUmgr configuration.
+- [MCUboot design](https://docs.mcuboot.com/design.html): slots, swap using offset, test/confirm/revert.
+- [MCUboot with Zephyr](https://docs.mcuboot.com/readme-zephyr.html): building and using MCUboot on a Zephyr board.
+- [imgtool](https://docs.mcuboot.com/imgtool.html): key generation, signing, `verify`.
 
 ### STMicroelectronics documentation
 - UM2592 Rev 3, *STM32WL Nucleo-64 board (MB1389)* user manual: board layout, push-buttons (§6.6.2), pin assignment.
