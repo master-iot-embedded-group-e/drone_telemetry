@@ -56,8 +56,6 @@
 };
 
 &arduino_i2c {
-    // Sin estado "sleep": con CONFIG_PM el runtime PM aplicaría pines analógicos al
-    // suspender el bus y el MPU6050 dejaría de responder. El estado "default" de la placa se mantiene.
     si7021@40 {
         compatible = "adafruit,si7021";
         reg = <0x40>;
