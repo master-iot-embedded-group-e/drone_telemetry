@@ -5,6 +5,9 @@
 #include <zephyr/dfu/mcuboot.h>
 #include <zephyr/sys/reboot.h>
 #include <zephyr/logging/log_ctrl.h>
+#include <zephyr/pm/policy.h>
+#include <zephyr/pm/device_runtime.h>
+#include <zephyr/device.h>
 #include "interface.h"
 #include "control.h"
 #include "button.h"
@@ -21,6 +24,19 @@ static void tick_timer_expiry(struct k_timer *timer)
 }
 
 static K_TIMER_DEFINE(tick_timer, tick_timer_expiry, NULL);
+
+// Runs after the I2C driver (which enables runtime PM on itself) and before the sensor drivers,
+// so their init doesn't see a bus that suspends after every transfer.
+static int pm_setup(void)
+{
+	// STOP modes gate the UART and I2C clocks, which would drop GPS bytes and IMU transactions.
+	// Locking suspend-to-idle keeps the CPU in WFI sleep, with the peripherals running.
+	pm_policy_state_lock_get(PM_STATE_SUSPEND_TO_IDLE, PM_ALL_SUBSTATES);
+	(void)pm_device_runtime_disable(DEVICE_DT_GET(DT_NODELABEL(arduino_i2c)));
+	return 0;
+}
+
+SYS_INIT(pm_setup, POST_KERNEL, 60);
 
 int main(void)
 {
