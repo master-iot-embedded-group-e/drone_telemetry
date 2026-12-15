@@ -142,39 +142,55 @@ static void ldr_snapshot_set(
 
 int ldr_read(void)
 {
-    uint16_t sample = 0;
+    int64_t uptime_ms = k_ticks_to_ms_floor64(k_uptime_ticks());
+
+    int ret = ldr_power_on();
+    if (ret < 0)
+    {
+        LOG_ERR("could not turn on LDR power: %d", ret);
+        ldr_snapshot_set(false, &uptime_ms, NULL, false);
+        return ret;
+    }
+
+    uint16_t sample;
     struct adc_sequence sequence = {
         .buffer = &sample,
         .buffer_size = sizeof(sample),
         .resolution = ADC_RESOLUTION,
     };
-
-    int ret = ldr_power_on();
-    if (ret == 0)
-    {
-        ret = adc_sequence_init_dt(&ldr, &sequence);
-        if (ret == 0)
-            ret = adc_read_dt(&ldr, &sequence);
-        int ret_off = ldr_power_off();
-        if (ret == 0)
-            ret = ret_off;
-    }
-
-    int64_t uptime_ms = k_ticks_to_ms_floor64(k_uptime_ticks());
+    ret = adc_sequence_init_dt(&ldr, &sequence);
     if (ret < 0)
     {
-        LOG_ERR("LDR read failed: %d", ret);
+        LOG_ERR("could not initialize sequence: %d", ret);
+    }
+    else
+    {
+        ret = adc_read_dt(&ldr, &sequence);
+        if (ret < 0)
+        {
+            LOG_ERR("ADC read failed: %d", ret);
+        }
+    }
+
+    int ret_off = ldr_power_off();
+    if (ret_off < 0)
+    {
+        LOG_ERR("could not turn off LDR power: %d", ret_off);
+    }
+    if (ret >= 0)
+        ret = ret_off;
+    if (ret < 0)
+    {
         ldr_snapshot_set(false, &uptime_ms, NULL, false);
         return ret;
     }
 
-    // Outside the calibrated range (e.g. sensor disconnected or saturated) the value is invalid.
     int32_t pct = raw_to_percentage(sample);
-    bool in_range = pct >= 0 && pct <= 100;
-    uint8_t percentage = in_range ? (uint8_t)pct : 0;
-    ldr_snapshot_set(in_range, &uptime_ms, &percentage, !in_range);
+    uint8_t percentage = CLAMP(pct, 0, 100);
+
+    ldr_snapshot_set(true, &uptime_ms, &percentage, pct != percentage);
 
     LOG_DBG("raw %u -> %u %%", sample, percentage);
+
     return 0;
 }
-

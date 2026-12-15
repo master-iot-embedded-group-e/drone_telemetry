@@ -127,7 +127,7 @@ Powered through a GPIO pin so it is only energized while a measurement is being 
 | `+` | D2 |
 | `S` | A0 |
 
-A pull-down resistor (about 100 kΩ) must be placed between A0 and GND. Without it, A0 floats when the LDR breakout is disconnected and the ADC reads an arbitrary value. With the pull-down, a disconnected sensor reads close to 0 V, which the firmware reports as an invalid reading.
+The snapshot is only marked invalid when the ADC or the LDR power GPIO fails.
 
 The ADC uses 12-bit resolution, so the raw value goes from 0 to 4095. The light percentage is a
 linear interpolation between two calibration points measured on each board, `ldr-dark-raw` (0 %)
